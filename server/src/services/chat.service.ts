@@ -36,38 +36,52 @@ export const chatService = {
       session.title = question.length > 40 ? question.substring(0, 40) + '...' : question;
     }
 
-    // Build financial context
+    // Build financial context - ALL user data grouped by month
     const userObjId = new mongoose.Types.ObjectId(userId);
-    const threeMonthsAgo = new Date(new Date().getFullYear(), new Date().getMonth() - 3, 1);
 
     const [categoryTotals, topMerchants, monthlyTotals] = await Promise.all([
       Transaction.aggregate([
-        { $match: { userId: userObjId, type: 'debit', date: { $gte: threeMonthsAgo } } },
-        { $group: { _id: '$category', total: { $sum: '$amount' }, count: { $sum: 1 } } },
-        { $sort: { total: -1 } },
+        { $match: { userId: userObjId, type: 'debit' } },
+        { $group: { _id: { category: '$category', month: { $dateToString: { format: '%Y-%m', date: '$date' } } }, total: { $sum: '$amount' }, count: { $sum: 1 } } },
+        { $sort: { '_id.month': -1, total: -1 } },
       ]),
       Transaction.aggregate([
-        { $match: { userId: userObjId, type: 'debit', date: { $gte: threeMonthsAgo } } },
+        { $match: { userId: userObjId, type: 'debit' } },
         { $group: { _id: '$merchant', total: { $sum: '$amount' }, count: { $sum: 1 } } },
         { $sort: { total: -1 } },
-        { $limit: 15 },
+        { $limit: 20 },
       ]),
       Transaction.aggregate([
-        { $match: { userId: userObjId, date: { $gte: threeMonthsAgo } } },
+        { $match: { userId: userObjId } },
         { $group: { _id: { month: { $dateToString: { format: '%Y-%m', date: '$date' } }, type: '$type' }, total: { $sum: '$amount' } } },
         { $sort: { '_id.month': 1 } },
       ]),
     ]);
 
-    const context = `User's financial data (last 3 months):
-Categories: ${categoryTotals.map(c => `${c._id}: ₹${c.total} (${c.count} txns)`).join(', ')}
-Top merchants: ${topMerchants.map(m => `${m._id}: ₹${m.total} (${m.count}x)`).join(', ')}
-Monthly: ${monthlyTotals.map(m => `${m._id.month} ${m._id.type}: ₹${m.total}`).join(', ')}`;
+    // Summarize monthly data compactly
+    const monthlyMap: Record<string, { income: number; expense: number }> = {};
+    monthlyTotals.forEach((m: any) => {
+      if (!monthlyMap[m._id.month]) monthlyMap[m._id.month] = { income: 0, expense: 0 };
+      if (m._id.type === 'credit') monthlyMap[m._id.month].income = m.total;
+      else monthlyMap[m._id.month].expense = m.total;
+    });
+
+    const monthlySummary = Object.entries(monthlyMap).map(([month, data]) => `${month}: spent ₹${data.expense}, received ₹${data.income}, saved ₹${data.income - data.expense}`).join('\n');
+
+    const context = `User's complete financial data:
+
+Monthly summary:
+${monthlySummary}
+
+Top merchants (all time): ${topMerchants.map(m => `${m._id}: ₹${m.total} (${m.count}x)`).join(', ')}
+
+Spending by category per month (recent): ${categoryTotals.slice(0, 30).map(c => `${c._id.month} ${c._id.category}: ₹${c.total}`).join(', ')}`;
 
     // Include recent chat history for context
     const recentMessages = session.messages.slice(-6).map(m => `${m.role}: ${m.text}`).join('\n');
 
-    const prompt = `You are a helpful personal finance assistant. Answer concisely. Use ₹ for amounts. Be specific with numbers.
+    const prompt = `You are a helpful personal finance assistant. You have access to the user's COMPLETE transaction history across all months.
+Answer concisely. Use ₹ for amounts. Be specific with numbers. If asked about a specific month, use the monthly summary data.
 
 ${context}
 

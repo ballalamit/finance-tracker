@@ -1,12 +1,10 @@
 import crypto from 'crypto';
-import { aiService, ParsedTransaction } from '../ai/gemini.service';
+import { aiService } from '../ai/gemini.service';
 import { Transaction, Upload } from '../models';
 import { logger } from '../utils/logger';
 import { cleanStatementText } from '../utils/textCleaner';
+import { validateTransactions, ValidatedTransaction } from '../utils/validateTransactions';
 import { appCache } from '../utils/cache';
-
-const generateHash = (txn: ParsedTransaction, accountId: string) =>
-  crypto.createHash('md5').update(`${txn.date}-${txn.amount}-${txn.merchant}-${accountId}`).digest('hex');
 
 async function extractTextFromPDF(buffer: Buffer, password?: string): Promise<string> {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -37,33 +35,61 @@ async function extractTextFromPDF(buffer: Buffer, password?: string): Promise<st
 }
 
 export const uploadService = {
-  async processUpload(buffer: Buffer, filename: string, userId: string, accountId: string, password?: string) {
+  /**
+   * Step 1: Parse PDF and return preview (NOT saved to DB)
+   */
+  async parseForPreview(buffer: Buffer, filename: string, userId: string, accountId: string, password?: string) {
+    // Check if same file was already parsed (cache by file hash)
+    const fileHash = crypto.createHash('md5').update(buffer).digest('hex');
+    const cacheKey = `parse:${fileHash}:${accountId}`;
+    const cached = appCache.get(cacheKey);
+    if (cached) {
+      logger.info('Using cached parse result');
+      return cached;
+    }
+
+    const text = await extractTextFromPDF(buffer, password);
+
+    if (!text || text.trim().length < 50) {
+      throw new Error('PDF contains insufficient text. It may be a scanned/image-based PDF. Please use a digital statement from your bank\'s website or app.');
+    }
+
+    const cleanedText = cleanStatementText(text);
+    if (cleanedText.length < 30) {
+      throw new Error('Could not find transaction data in this PDF. Please ensure this is a bank/credit card/UPI statement.');
+    }
+
+    logger.info(`PDF: ${text.length} chars → cleaned: ${cleanedText.length} chars (${Math.round((1 - cleanedText.length / text.length) * 100)}% reduction)`);
+
+    // AI extraction
+    const parsed = await aiService.parseStatementText(cleanedText);
+
+    if (parsed.length === 0) {
+      throw new Error('AI could not extract any transactions from this statement. Please try a different format or contact support.');
+    }
+
+    // Validate
+    const validated = await validateTransactions(parsed, accountId, userId);
+
+    const result = { transactions: validated, filename, accountId, fileHash };
+
+    // Cache for 10 minutes (in case user goes back and re-submits)
+    appCache.set(cacheKey, result, 600);
+
+    return result;
+  },
+
+  /**
+   * Step 2: Save confirmed transactions to DB
+   */
+  async confirmAndSave(transactions: ValidatedTransaction[], filename: string, userId: string, accountId: string) {
     const upload = await Upload.create({ userId, accountId, filename, status: 'processing' });
 
     try {
-      const text = await extractTextFromPDF(buffer, password);
-
-      if (!text || text.trim().length < 50) {
-        throw new Error('PDF contains insufficient text. It may be image-based.');
-      }
-
-      // Clean text to reduce tokens sent to AI
-      const cleanedText = cleanStatementText(text);
-      if (cleanedText.length < 30) {
-        throw new Error('Could not extract transaction data from PDF. Try a different statement format.');
-      }
-
-      logger.info(`PDF text: ${text.length} chars → cleaned: ${cleanedText.length} chars (${Math.round((1 - cleanedText.length / text.length) * 100)}% reduction)`);
-
-      // AI extraction
-      const parsed = await aiService.parseStatementText(cleanedText);
-
-      // Deduplicate and save
       let savedCount = 0;
-      for (const txn of parsed) {
-        const hash = generateHash(txn, accountId);
-        const exists = await Transaction.findOne({ hash });
-        if (exists) continue;
+      for (const txn of transactions) {
+        // Only save valid, non-duplicate, selected transactions
+        if (!txn.isValid || txn.isDuplicate) continue;
 
         await Transaction.create({
           userId,
@@ -76,7 +102,7 @@ export const uploadService = {
           category: txn.category,
           reference: txn.reference,
           source: filename,
-          hash,
+          hash: txn.hash,
           tags: [],
           isRecurring: false,
         });
@@ -85,10 +111,11 @@ export const uploadService = {
 
       await Upload.findByIdAndUpdate(upload._id, { status: 'completed', transactionsCount: savedCount });
       appCache.invalidate(`dashboard:${userId}`);
-      return { uploadId: upload._id, transactionsCount: savedCount, duplicatesSkipped: parsed.length - savedCount };
+      appCache.invalidate(`analytics:${userId}`);
+
+      return { uploadId: upload._id, transactionsCount: savedCount };
     } catch (error: any) {
       await Upload.findByIdAndUpdate(upload._id, { status: 'failed', error: error.message });
-      logger.error('Upload processing failed:', error);
       throw error;
     }
   },

@@ -6,10 +6,16 @@ export const analyticsService = {
     const userObjId = new mongoose.Types.ObjectId(userId);
     const now = new Date();
 
-    // Date range
-    const endDate = to ? new Date(to) : now;
+    // Date range - endDate includes full day (23:59:59)
     const startDate = from ? new Date(from) : new Date(now.getFullYear(), now.getMonth(), 1);
-    const startOfLastMonth = new Date(startDate.getFullYear(), startDate.getMonth() - 1, startDate.getDate());
+    const endDate = to ? new Date(new Date(to).setHours(23, 59, 59, 999)) : now;
+
+    // Previous period (same duration before startDate for comparison)
+    const durationMs = endDate.getTime() - startDate.getTime();
+    const prevEnd = new Date(startDate.getTime() - 1);
+    const prevStart = new Date(prevEnd.getTime() - durationMs);
+
+    // 6 months back from startDate for trend charts
     const sixMonthsAgo = new Date(startDate.getFullYear(), startDate.getMonth() - 5, 1);
 
     const dateFilter = { $gte: startDate, $lte: endDate };
@@ -45,9 +51,9 @@ export const analyticsService = {
         { $sort: { '_id.month': 1 } },
       ]),
 
-      // Top 10 merchants by spend
+      // Top 10 merchants by spend (selected range)
       Transaction.aggregate([
-        { $match: { userId: userObjId, type: 'debit' } },
+        { $match: { userId: userObjId, type: 'debit', date: dateFilter } },
         { $group: { _id: '$merchant', total: { $sum: '$amount' }, count: { $sum: 1 } } },
         { $sort: { total: -1 } },
         { $limit: 10 },
@@ -60,9 +66,9 @@ export const analyticsService = {
         { $sort: { _id: 1 } },
       ]),
 
-      // Spending by day of week
+      // Spending by day of week (selected range)
       Transaction.aggregate([
-        { $match: { userId: userObjId, type: 'debit' } },
+        { $match: { userId: userObjId, type: 'debit', date: dateFilter } },
         { $group: { _id: { $dayOfWeek: '$date' }, total: { $sum: '$amount' }, count: { $sum: 1 } } },
         { $sort: { _id: 1 } },
       ]),
@@ -77,9 +83,9 @@ export const analyticsService = {
         { $sort: { '_id.month': 1 } },
       ]),
 
-      // Spend distribution (buckets)
+      // Spend distribution (buckets, selected range)
       Transaction.aggregate([
-        { $match: { userId: userObjId, type: 'debit' } },
+        { $match: { userId: userObjId, type: 'debit', date: dateFilter } },
         { $bucket: {
           groupBy: '$amount',
           boundaries: [0, 100, 500, 1000, 2000, 5000, 10000, 50000, Infinity],
@@ -100,24 +106,24 @@ export const analyticsService = {
 
       // Previous period totals (same duration before startDate)
       Transaction.aggregate([
-        { $match: { userId: userObjId, date: { $gte: startOfLastMonth, $lt: startDate } } },
+        { $match: { userId: userObjId, date: { $gte: prevStart, $lte: prevEnd } } },
         { $group: { _id: '$type', total: { $sum: '$amount' } } },
       ]),
 
-      // Biggest single expense
-      Transaction.findOne({ userId, type: 'debit' }).sort({ amount: -1 }).select('merchant amount date'),
+      // Biggest single expense (selected range)
+      Transaction.findOne({ userId, type: 'debit', date: { $gte: startDate, $lte: endDate } }).sort({ amount: -1 }).select('merchant amount date'),
 
-      // Most frequent merchant
+      // Most frequent merchant (selected range)
       Transaction.aggregate([
-        { $match: { userId: userObjId, type: 'debit' } },
+        { $match: { userId: userObjId, type: 'debit', date: dateFilter } },
         { $group: { _id: '$merchant', count: { $sum: 1 }, total: { $sum: '$amount' } } },
         { $sort: { count: -1 } },
         { $limit: 1 },
       ]),
 
-      // Account breakdown
+      // Account breakdown (selected range)
       Transaction.aggregate([
-        { $match: { userId: userObjId, type: 'debit' } },
+        { $match: { userId: userObjId, type: 'debit', date: dateFilter } },
         { $lookup: { from: 'accounts', localField: 'accountId', foreignField: '_id', as: 'account' } },
         { $unwind: '$account' },
         { $group: { _id: '$account.name', total: { $sum: '$amount' }, count: { $sum: 1 } } },

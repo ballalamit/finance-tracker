@@ -6,6 +6,40 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ---
 
+## [1.2.0] — 2026-05-28
+
+### Added
+- **Transaction Preview** — Users review AI-extracted transactions before saving
+  - Select/deselect individual transactions
+  - Edit category before saving
+  - Remove incorrect entries
+  - Visual flags for large amounts (>₹1L)
+- **Validation Layer** — Rejects bad data before it enters the system
+  - Future dates rejected
+  - Zero/negative amounts rejected
+  - Missing merchant names rejected
+  - In-file duplicate detection (hash-based)
+  - DB duplicate detection (prevents re-imports)
+- **File Hash Cache** — Re-uploading same PDF skips AI entirely (10 min cache)
+- **Split Upload API** — `POST /uploads/parse` (preview) + `POST /uploads/confirm` (save)
+
+### Fixed
+- **Analytics date range** — ALL charts now respect selected date range
+  - Top merchants, day-of-week, distribution, account breakdown all filtered
+  - End date includes full day (23:59:59)
+  - Previous period comparison uses same duration (not hardcoded "last month")
+- **AI Chat context** — Now uses ALL user data (not just 3 months)
+  - Monthly income/expense/savings for every month
+  - Category breakdown per month
+  - Can answer questions about any historical period
+
+### Changed
+- Upload flow: 5 steps (Account → File → Processing → Preview → Done)
+- Better error messages for image PDFs, wrong passwords, no transactions found
+- Upload page category dropdown editable in preview
+
+---
+
 ## [1.1.0] — 2026-05-28
 
 ### Added

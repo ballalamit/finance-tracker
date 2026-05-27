@@ -35,8 +35,11 @@ export const api = createApi({
     }),
 
     // Uploads
-    uploadStatement: builder.mutation({
-      query: (formData) => ({ url: '/uploads', method: 'POST', body: formData }),
+    parseStatement: builder.mutation({
+      query: (formData) => ({ url: '/uploads/parse', method: 'POST', body: formData }),
+    }),
+    confirmUpload: builder.mutation({
+      query: (body) => ({ url: '/uploads/confirm', method: 'POST', body }),
       invalidatesTags: ['Transactions', 'Dashboard', 'Uploads'],
     }),
     getUploads: builder.query({ query: () => '/uploads', providesTags: ['Uploads'] }),
@@ -77,7 +80,8 @@ export const {
   useGetAnalyticsQuery,
   useGetTransactionsQuery,
   useUpdateCategoryMutation,
-  useUploadStatementMutation,
+  useParseStatementMutation,
+  useConfirmUploadMutation,
   useGetUploadsQuery,
   useGetAccountsQuery,
   useCreateAccountMutation,

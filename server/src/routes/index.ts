@@ -22,7 +22,8 @@ router.post('/auth/verify-email', authController.verifyEmail);
 router.post('/auth/reset-password', authController.resetPassword);
 
 // Upload
-router.post('/uploads', authenticate, upload.single('file'), uploadController.upload);
+router.post('/uploads/parse', authenticate, upload.single('file'), uploadController.parse);
+router.post('/uploads/confirm', authenticate, uploadController.confirm);
 router.get('/uploads', authenticate, uploadController.getUploads);
 
 // Transactions

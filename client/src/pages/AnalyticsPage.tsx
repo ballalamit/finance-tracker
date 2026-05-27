@@ -1,8 +1,8 @@
 import { useGetAnalyticsQuery } from '@/services/api';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { DateRangeSelector } from '@/components/shared/DateRangeSelector';
 import { BarChart3, TrendingDown, Calendar, Wallet, ShoppingBag, Repeat } from 'lucide-react';
 import { formatCurrency } from '@/utils/format';
 import { motion } from 'framer-motion';
@@ -60,16 +60,6 @@ export default function AnalyticsPage() {
   const { data, isLoading } = useGetAnalyticsQuery(dateParams);
   const analytics = data?.data;
 
-  const rangeOptions = [
-    { value: 'this-month', label: 'This Month' },
-    { value: 'last-month', label: 'Last Month' },
-    { value: '90-days', label: 'Last 90 Days' },
-    { value: '6-months', label: '6 Months' },
-    { value: 'this-year', label: 'This Year' },
-    { value: 'all', label: 'All Time' },
-    { value: 'custom', label: 'Custom' },
-  ];
-
   if (isLoading) return <AnalyticsSkeleton />;
   if (!analytics) return <EmptyState icon={BarChart3} title="No analytics yet" description="Upload statements to see your spending insights" />;
 
@@ -82,26 +72,14 @@ export default function AnalyticsPage() {
   return (
     <div className="space-y-6">
       {/* Date Range Selector */}
-      <div className="flex flex-wrap items-center gap-2">
-        {rangeOptions.map(opt => (
-          <Button
-            key={opt.value}
-            variant={range === opt.value ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setRange(opt.value)}
-            className="text-xs"
-          >
-            {opt.label}
-          </Button>
-        ))}
-        {range === 'custom' && (
-          <div className="flex items-center gap-2 ml-2">
-            <input type="date" value={customFrom} onChange={e => setCustomFrom(e.target.value)} className="rounded-md border border-input bg-background px-2 py-1 text-xs" />
-            <span className="text-xs text-muted-foreground">to</span>
-            <input type="date" value={customTo} onChange={e => setCustomTo(e.target.value)} className="rounded-md border border-input bg-background px-2 py-1 text-xs" />
-          </div>
-        )}
-      </div>
+      <DateRangeSelector
+        value={range}
+        onChange={setRange}
+        customFrom={customFrom}
+        customTo={customTo}
+        onCustomFromChange={setCustomFrom}
+        onCustomToChange={setCustomTo}
+      />
 
       {/* KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

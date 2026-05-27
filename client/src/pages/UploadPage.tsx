@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useDropzone } from 'react-dropzone';
 import { useParseStatementMutation, useConfirmUploadMutation, useGetAccountsQuery, useGetUploadsQuery, useGetCategoriesQuery } from '@/services/api';
 import { useToast } from '@/components/shared/Toast';
@@ -29,12 +30,14 @@ type Step = 'account' | 'file' | 'processing' | 'preview' | 'saving' | 'done' | 
 
 export default function UploadPage() {
   const [step, setStep] = useState<Step>('account');
+  const navigate = useNavigate();
   const [selectedAccount, setSelectedAccount] = useState('');
   const [pdfPassword, setPdfPassword] = useState('');
   const [preview, setPreview] = useState<PreviewTransaction[]>([]);
   const [filename, setFilename] = useState('');
   const [savedCount, setSavedCount] = useState(0);
   const [error, setError] = useState('');
+  const [warning, setWarning] = useState('');
 
   const { data: accountsData } = useGetAccountsQuery(undefined);
   const { data: uploadsData } = useGetUploadsQuery(undefined);
@@ -69,6 +72,7 @@ export default function UploadPage() {
       const txns = res.data.transactions.map((t: PreviewTransaction) => ({ ...t, selected: t.isValid && !t.isDuplicate }));
       setPreview(txns);
       setFilename(res.data.filename);
+      setWarning(res.data.warning || '');
       setStep('preview');
     } catch (err: any) {
       setError(err?.data?.message || 'Failed to parse PDF');
@@ -208,6 +212,17 @@ export default function UploadPage() {
                   {invalidCount > 0 && <span className="rounded-full bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 px-2.5 py-1">{invalidCount} invalid</span>}
                 </div>
 
+                {/* Account mismatch warning */}
+                {warning && (
+                  <div className="flex flex-col gap-2 rounded-lg bg-orange-50 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-800/50 p-3">
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle className="h-4 w-4 text-orange-500 shrink-0 mt-0.5" />
+                      <p className="text-xs text-orange-700 dark:text-orange-300">{warning}</p>
+                    </div>
+                    <Select options={accountOptions} value={selectedAccount} onChange={v => setSelectedAccount(v)} className="text-xs" />
+                  </div>
+                )}
+
                 {/* Select all / none */}
                 <div className="flex gap-2">
                   <Button variant="outline" size="sm" onClick={() => toggleAll(true)}>Select All</Button>
@@ -272,7 +287,10 @@ export default function UploadPage() {
               <CheckCircle className="h-12 w-12 text-green-500 mx-auto" />
               <p className="font-semibold text-lg">Upload Complete!</p>
               <p className="text-sm text-muted-foreground"><strong>{savedCount}</strong> transactions saved</p>
-              <Button onClick={reset} className="gap-2"><RotateCcw className="h-4 w-4" /> Upload Another</Button>
+              <div className="flex gap-3 justify-center">
+                <Button variant="outline" onClick={reset} className="gap-2"><RotateCcw className="h-4 w-4" /> Upload Another</Button>
+                <Button onClick={() => navigate('/transactions')} className="gap-2">View Transactions <ArrowRight className="h-4 w-4" /></Button>
+              </div>
             </CardContent></Card>
           </motion.div>
         )}
@@ -280,13 +298,31 @@ export default function UploadPage() {
         {/* Error */}
         {step === 'error' && (
           <motion.div key="error" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}>
-            <Card><CardContent className="p-12 text-center space-y-4">
+            <Card><CardContent className="p-8 text-center space-y-4">
               <XCircle className="h-12 w-12 text-destructive mx-auto" />
               <p className="font-semibold text-lg">Something went wrong</p>
               <p className="text-sm text-muted-foreground">{error}</p>
-              <div className="flex gap-3 justify-center">
+
+              {/* Password retry if password error */}
+              {error.toLowerCase().includes('password') && (
+                <div className="max-w-xs mx-auto space-y-3 pt-2">
+                  <Input
+                    type="text"
+                    placeholder="Enter PDF password"
+                    value={pdfPassword}
+                    onChange={e => setPdfPassword(e.target.value)}
+                  />
+                  <Button onClick={handleParse} disabled={!pdfPassword} className="w-full">
+                    Retry with Password <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                </div>
+              )}
+
+              <div className="flex gap-3 justify-center pt-2">
                 <Button variant="outline" onClick={reset}>Start Over</Button>
-                <Button onClick={() => setStep('file')}>Try Again</Button>
+                {!error.toLowerCase().includes('password') && (
+                  <Button onClick={() => setStep('file')}>Try Again</Button>
+                )}
               </div>
             </CardContent></Card>
           </motion.div>

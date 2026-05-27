@@ -1,3 +1,9 @@
+// Categories excluded from spending calculations (not real expenses)
+export const NON_EXPENSE_CATEGORIES = ['Transfer', 'Salary'];
+
+// Filter to use in all spending aggregation queries
+export const EXPENSE_FILTER = { category: { $nin: ['Transfer', 'Salary'] } };
+
 export const DEFAULT_CATEGORIES = [
   { name: 'Food & Dining', icon: '🍕', color: '#ef4444' },
   { name: 'Groceries', icon: '🛒', color: '#f97316' },

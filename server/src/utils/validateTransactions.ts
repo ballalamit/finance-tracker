@@ -11,7 +11,7 @@ export interface ValidatedTransaction extends ParsedTransaction {
 }
 
 const generateHash = (txn: ParsedTransaction, accountId: string): string =>
-  crypto.createHash('md5').update(`${txn.date}-${txn.amount}-${txn.merchant}-${accountId}`).digest('hex');
+  crypto.createHash('md5').update(`${txn.date}-${txn.amount}-${txn.merchant}-${txn.type}`).digest('hex');
 
 export async function validateTransactions(
   parsed: ParsedTransaction[],
@@ -65,8 +65,14 @@ export async function validateTransactions(
       flag = 'Invalid transaction type';
     }
 
-    // Check DB for existing duplicates
-    const existsInDB = await Transaction.exists({ hash });
+    // Check DB for existing duplicates (same user, same date+amount+merchant+type)
+    const existsInDB = await Transaction.exists({
+      userId,
+      date: new Date(txn.date),
+      amount: txn.amount,
+      merchant: txn.merchant,
+      type: txn.type,
+    });
     const isDuplicate = !!existsInDB;
 
     results.push({ ...txn, hash, isValid, flag, isDuplicate });

@@ -3,13 +3,14 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { DateRangeSelector } from '@/components/shared/DateRangeSelector';
+import { ChartInfo } from '@/components/shared/ChartInfo';
 import { BarChart3, TrendingDown, Calendar, Wallet, ShoppingBag, Repeat } from 'lucide-react';
 import { formatCurrency } from '@/utils/format';
 import { useState, useMemo } from 'react';
 import { AppPieChart, AppBarChart, AppAreaChart, COLORS, StatCard, CategoryLegend, ProgressList } from '@/components/charts';
 import {
   ResponsiveContainer, RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
-  LineChart, Line, Tooltip, Legend,
+  LineChart, Line, Tooltip, Legend, XAxis, YAxis,
 } from 'recharts';
 import { ChartTooltip } from '@/components/charts';
 
@@ -79,7 +80,7 @@ export default function AnalyticsPage() {
         <StatCard
           title="Total Spent"
           value={formatCurrency(kpis.thisMonthExpense)}
-          subtitle={spendChangePercent !== 0 ? `${spendChangePercent > 0 ? '↑' : '↓'} ${Math.abs(spendChangePercent)}% vs previous` : 'Same as previous'}
+          subtitle={spendChangePercent !== 0 ? `${spendChangePercent > 0 ? '↑' : '↓'} ${Math.abs(spendChangePercent)}% vs previous period` : 'Same as previous period'}
           icon={<TrendingDown className="h-4 w-4" />}
           color="red"
           delay={0.05}
@@ -105,7 +106,7 @@ export default function AnalyticsPage() {
       {/* Row 1: Income vs Expense + Category Donut */}
       <div className="grid gap-6 grid-cols-1 lg:grid-cols-3">
         <Card className="lg:col-span-2">
-          <CardHeader><CardTitle>Income vs Expenses</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="flex items-center gap-2">Income vs Expenses <ChartInfo text="Compares your real income against actual spending each month. Transfers excluded. 💡 Tip: If the expense line is close to income, you're not saving enough. Aim for at least 20% gap between the two." /></CardTitle></CardHeader>
           <CardContent>
             {monthlyIncomeVsExpense.length > 0 ? (
               <AppAreaChart
@@ -121,7 +122,7 @@ export default function AnalyticsPage() {
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>Where Money Goes</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="flex items-center gap-2">Where Money Goes <ChartInfo text="Shows what percentage of your spending goes to each category. 💡 Tip: If any single category is above 30%, look for ways to reduce it. Small daily expenses (food delivery, snacks) often add up the most." /></CardTitle></CardHeader>
           <CardContent>
             {categoryBreakdown.length > 0 ? (
               <div className="flex flex-col items-center gap-4">
@@ -140,7 +141,7 @@ export default function AnalyticsPage() {
       {/* Row 2: Top Merchants + Day of Week */}
       <div className="grid gap-6 grid-cols-1 lg:grid-cols-2">
         <Card>
-          <CardHeader><CardTitle>Top Merchants</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="flex items-center gap-2">Top Merchants <ChartInfo text="The stores/apps where you spend the most. 💡 Tip: Check if your top merchant is a 'want' or 'need'. If Swiggy/Zomato is #1, cooking more could save thousands per month." /></CardTitle></CardHeader>
           <CardContent>
             {topMerchants.length > 0 ? (
               <AppBarChart data={topMerchants} dataKey="total" xKey="_id" name="Total Spent" layout="vertical" height={300} />
@@ -149,7 +150,7 @@ export default function AnalyticsPage() {
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>Spending by Day of Week</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="flex items-center gap-2">Spending by Day of Week <ChartInfo text="Shows which days you spend the most. 💡 Tip: If weekends are significantly higher, try setting a weekend spending limit. Awareness alone reduces impulse spending by 20%." /></CardTitle></CardHeader>
           <CardContent>
             {dayOfWeekSpend.length > 0 ? (
               <ResponsiveContainer width="100%" height={300}>
@@ -169,15 +170,50 @@ export default function AnalyticsPage() {
       {/* Row 3: Category Trend + Daily Spend */}
       <div className="grid gap-6 grid-cols-1 lg:grid-cols-2">
         <Card>
-          <CardHeader><CardTitle>Category Trends (6 months)</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">Category Trends <ChartInfo text="Tracks how your spending categories change month to month. 💡 Tip: Rising lines = growing habit. If a category keeps increasing, set a budget cap before it becomes uncontrollable." /></CardTitle>
+            <p className="text-xs text-muted-foreground">How your top spending categories change month to month</p>
+          </CardHeader>
           <CardContent>
             {categoryTrend.length > 0 ? (
               <ResponsiveContainer width="100%" height={280}>
-                <LineChart data={categoryTrend}>
-                  <Tooltip content={<ChartTooltip />} />
+                <LineChart data={categoryTrend} margin={{ top: 5, right: 5, bottom: 5, left: 5 }}>
+                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} tickFormatter={(v: number) => `₹${(v/1000).toFixed(0)}K`} />
+                  <Tooltip content={({ active, payload, label }: any) => {
+                    if (!active || !payload?.length) return null;
+                    const currentIndex = categoryTrend.findIndex((d: any) => d.month === label);
+                    const prevData = currentIndex > 0 ? categoryTrend[currentIndex - 1] : null;
+                    return (
+                      <div className="rounded-lg border bg-card px-3 py-2 shadow-lg text-xs">
+                        <p className="font-medium mb-1.5">{label}</p>
+                        {payload.map((p: any) => {
+                          const prevVal = prevData ? (prevData as any)[p.dataKey] || 0 : 0;
+                          const diff = p.value - prevVal;
+                          const pct = prevVal > 0 ? Math.round((diff / prevVal) * 100) : 0;
+                          return (
+                            <div key={p.dataKey} className="flex items-center justify-between gap-4 py-0.5">
+                              <div className="flex items-center gap-1.5">
+                                <div className="h-2 w-2 rounded-full" style={{ backgroundColor: p.color }} />
+                                <span>{p.name}</span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-semibold">{formatCurrency(p.value)}</span>
+                                {prevData && pct !== 0 && (
+                                  <span className={`text-[10px] ${diff > 0 ? 'text-red-500' : 'text-green-500'}`}>
+                                    {diff > 0 ? '↑' : '↓'}{Math.abs(pct)}%
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  }} />
                   <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: '11px' }} />
                   {topCategories.map((cat: string, i: number) => (
-                    <Line key={cat} type="monotone" dataKey={cat} name={cat} stroke={COLORS[i]} strokeWidth={2} dot={false} />
+                    <Line key={cat} type="monotone" dataKey={cat} name={cat} stroke={COLORS[i]} strokeWidth={2} dot={{ r: 3, fill: COLORS[i] }} />
                   ))}
                 </LineChart>
               </ResponsiveContainer>
@@ -186,7 +222,7 @@ export default function AnalyticsPage() {
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>Daily Spending (This Month)</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="flex items-center gap-2">Daily Spending <ChartInfo text="Shows how much you spent each day. 💡 Tip: Identify spike days and recall what caused them. Avoiding 2-3 high-spend days per month can save ₹5,000-10,000." /></CardTitle></CardHeader>
           <CardContent>
             {dailySpend.length > 0 ? (
               <AppBarChart data={dailySpend} dataKey="total" xKey="_id" name="Spent" color="#f97316" formatXAxis={v => v.split('-')[2]} />
@@ -199,7 +235,7 @@ export default function AnalyticsPage() {
       <div className="grid gap-6 grid-cols-1 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Transaction Size Distribution</CardTitle>
+            <CardTitle className="flex items-center gap-2">Transaction Size <ChartInfo text="Groups transactions by amount range. 💡 Tip: Many small transactions (₹0-500) often add up more than a few big ones. Track those daily ₹100-200 spends — they're the silent budget killers." /></CardTitle>
             <p className="text-xs text-muted-foreground">How many transactions fall in each range</p>
           </CardHeader>
           <CardContent>
@@ -210,7 +246,7 @@ export default function AnalyticsPage() {
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>Spending by Account</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="flex items-center gap-2">Spending by Account <ChartInfo text="Shows which account you use most for spending. 💡 Tip: If credit cards dominate, watch for interest charges. Using debit/UPI for daily expenses helps stay within actual balance." /></CardTitle></CardHeader>
           <CardContent>
             {accountBreakdown.length > 0 ? (
               <ProgressList data={accountBreakdown} showCount />

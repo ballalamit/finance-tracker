@@ -28,6 +28,8 @@ Rules:
 - amount must be positive number
 - type is "debit" or "credit"
 - Skip balance entries, only include actual transactions
+- Category "Transfer" for: self-transfers, moving money between own accounts, UPI to own name, NEFT/IMPS/RTGS to own accounts, wallet top-ups
+- Category "Salary" for: salary credits, employer payments
 - Return ONLY the JSON array, nothing else
 
 Statement:

@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { Transaction } from '../models';
+import { EXPENSE_FILTER } from '../utils/constants';
 
 export const analyticsService = {
   async getFullAnalytics(userId: string, from?: string, to?: string) {
@@ -7,8 +8,16 @@ export const analyticsService = {
     const now = new Date();
 
     // Date range - endDate includes full day (23:59:59)
-    const startDate = from ? new Date(from) : new Date(now.getFullYear(), now.getMonth(), 1);
     const endDate = to ? new Date(new Date(to).setHours(23, 59, 59, 999)) : now;
+
+    let startDate: Date;
+    if (from) {
+      startDate = new Date(from);
+    } else {
+      // "All Time" — find earliest transaction
+      const earliest = await Transaction.findOne({ userId }).sort({ date: 1 }).select('date');
+      startDate = earliest ? new Date(earliest.date) : new Date(now.getFullYear(), now.getMonth(), 1);
+    }
 
     // Previous period (same duration before startDate for comparison)
     const durationMs = endDate.getTime() - startDate.getTime();
@@ -36,14 +45,14 @@ export const analyticsService = {
     ] = await Promise.all([
       // Category breakdown (selected range)
       Transaction.aggregate([
-        { $match: { userId: userObjId, type: 'debit', date: dateFilter } },
+        { $match: { userId: userObjId, type: 'debit', ...EXPENSE_FILTER, date: dateFilter } },
         { $group: { _id: '$category', total: { $sum: '$amount' }, count: { $sum: 1 } } },
         { $sort: { total: -1 } },
       ]),
 
-      // Monthly income vs expense (last 6 months from start)
+      // Monthly income vs expense (last 6 months from start) - excludes transfers
       Transaction.aggregate([
-        { $match: { userId: userObjId, date: { $gte: sixMonthsAgo, $lte: endDate } } },
+        { $match: { userId: userObjId, category: { $ne: 'Transfer' }, date: { $gte: sixMonthsAgo, $lte: endDate } } },
         { $group: {
           _id: { month: { $dateToString: { format: '%Y-%m', date: '$date' } }, type: '$type' },
           total: { $sum: '$amount' },
@@ -53,7 +62,7 @@ export const analyticsService = {
 
       // Top 10 merchants by spend (selected range)
       Transaction.aggregate([
-        { $match: { userId: userObjId, type: 'debit', date: dateFilter } },
+        { $match: { userId: userObjId, type: 'debit', ...EXPENSE_FILTER, date: dateFilter } },
         { $group: { _id: '$merchant', total: { $sum: '$amount' }, count: { $sum: 1 } } },
         { $sort: { total: -1 } },
         { $limit: 10 },
@@ -61,21 +70,21 @@ export const analyticsService = {
 
       // Daily spend (selected range)
       Transaction.aggregate([
-        { $match: { userId: userObjId, type: 'debit', date: dateFilter } },
+        { $match: { userId: userObjId, type: 'debit', ...EXPENSE_FILTER, date: dateFilter } },
         { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$date' } }, total: { $sum: '$amount' } } },
         { $sort: { _id: 1 } },
       ]),
 
       // Spending by day of week (selected range)
       Transaction.aggregate([
-        { $match: { userId: userObjId, type: 'debit', date: dateFilter } },
+        { $match: { userId: userObjId, type: 'debit', ...EXPENSE_FILTER, date: dateFilter } },
         { $group: { _id: { $dayOfWeek: '$date' }, total: { $sum: '$amount' }, count: { $sum: 1 } } },
         { $sort: { _id: 1 } },
       ]),
 
       // Category trend (last 6 months)
       Transaction.aggregate([
-        { $match: { userId: userObjId, type: 'debit', date: { $gte: sixMonthsAgo, $lte: endDate } } },
+        { $match: { userId: userObjId, type: 'debit', ...EXPENSE_FILTER, date: { $gte: sixMonthsAgo, $lte: endDate } } },
         { $group: {
           _id: { month: { $dateToString: { format: '%Y-%m', date: '$date' } }, category: '$category' },
           total: { $sum: '$amount' },
@@ -85,7 +94,7 @@ export const analyticsService = {
 
       // Spend distribution (buckets, selected range)
       Transaction.aggregate([
-        { $match: { userId: userObjId, type: 'debit', date: dateFilter } },
+        { $match: { userId: userObjId, type: 'debit', ...EXPENSE_FILTER, date: dateFilter } },
         { $bucket: {
           groupBy: '$amount',
           boundaries: [0, 100, 500, 1000, 2000, 5000, 10000, 50000, Infinity],
@@ -94,9 +103,9 @@ export const analyticsService = {
         }},
       ]),
 
-      // Selected range totals
+      // Selected range totals (excludes transfers for accurate spending)
       Transaction.aggregate([
-        { $match: { userId: userObjId, date: dateFilter } },
+        { $match: { userId: userObjId, category: { $ne: 'Transfer' }, date: dateFilter } },
         { $group: {
           _id: '$type',
           total: { $sum: '$amount' },
@@ -104,18 +113,18 @@ export const analyticsService = {
         }},
       ]),
 
-      // Previous period totals (same duration before startDate)
+      // Previous period totals (same duration before startDate, excludes transfers)
       Transaction.aggregate([
-        { $match: { userId: userObjId, date: { $gte: prevStart, $lte: prevEnd } } },
+        { $match: { userId: userObjId, category: { $ne: 'Transfer' }, date: { $gte: prevStart, $lte: prevEnd } } },
         { $group: { _id: '$type', total: { $sum: '$amount' } } },
       ]),
 
       // Biggest single expense (selected range)
-      Transaction.findOne({ userId, type: 'debit', date: { $gte: startDate, $lte: endDate } }).sort({ amount: -1 }).select('merchant amount date'),
+      Transaction.findOne({ userId, type: 'debit', category: { $nin: ['Transfer', 'Salary'] }, date: { $gte: startDate, $lte: endDate } }).sort({ amount: -1 }).select('merchant amount date'),
 
       // Most frequent merchant (selected range)
       Transaction.aggregate([
-        { $match: { userId: userObjId, type: 'debit', date: dateFilter } },
+        { $match: { userId: userObjId, type: 'debit', ...EXPENSE_FILTER, date: dateFilter } },
         { $group: { _id: '$merchant', count: { $sum: 1 }, total: { $sum: '$amount' } } },
         { $sort: { count: -1 } },
         { $limit: 1 },
@@ -123,7 +132,7 @@ export const analyticsService = {
 
       // Account breakdown (selected range)
       Transaction.aggregate([
-        { $match: { userId: userObjId, type: 'debit', date: dateFilter } },
+        { $match: { userId: userObjId, type: 'debit', ...EXPENSE_FILTER, date: dateFilter } },
         { $lookup: { from: 'accounts', localField: 'accountId', foreignField: '_id', as: 'account' } },
         { $unwind: '$account' },
         { $group: { _id: '$account.name', total: { $sum: '$amount' }, count: { $sum: 1 } } },

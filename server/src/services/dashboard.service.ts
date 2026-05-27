@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { Transaction, Budget } from '../models';
 import { appCache } from '../utils/cache';
+import { EXPENSE_FILTER } from '../utils/constants';
 
 export const dashboardService = {
   async getStats(userId: string) {
@@ -23,31 +24,31 @@ export const dashboardService = {
       recentTransactions,
     ] = await Promise.all([
       Transaction.aggregate([
-        { $match: { userId: userObjId, type: 'debit', date: { $gte: startOfMonth } } },
+        { $match: { userId: userObjId, type: 'debit', ...EXPENSE_FILTER, date: { $gte: startOfMonth } } },
         { $group: { _id: null, total: { $sum: '$amount' } } },
       ]),
       Transaction.aggregate([
-        { $match: { userId: userObjId, type: 'debit', date: { $gte: startOfLastMonth, $lt: startOfMonth } } },
+        { $match: { userId: userObjId, type: 'debit', ...EXPENSE_FILTER, date: { $gte: startOfLastMonth, $lt: startOfMonth } } },
         { $group: { _id: null, total: { $sum: '$amount' } } },
       ]),
       Transaction.aggregate([
-        { $match: { userId: userObjId, type: 'credit', date: { $gte: startOfMonth } } },
+        { $match: { userId: userObjId, type: 'credit', category: { $ne: 'Transfer' }, date: { $gte: startOfMonth } } },
         { $group: { _id: null, total: { $sum: '$amount' } } },
       ]),
       Transaction.aggregate([
-        { $match: { userId: userObjId, type: 'debit', date: { $gte: startOfMonth } } },
+        { $match: { userId: userObjId, type: 'debit', ...EXPENSE_FILTER, date: { $gte: startOfMonth } } },
         { $group: { _id: '$category', total: { $sum: '$amount' }, count: { $sum: 1 } } },
         { $sort: { total: -1 } },
       ]),
       Transaction.aggregate([
-        { $match: { userId: userObjId, type: 'debit', date: { $gte: startOfMonth } } },
+        { $match: { userId: userObjId, type: 'debit', ...EXPENSE_FILTER, date: { $gte: startOfMonth } } },
         { $lookup: { from: 'accounts', localField: 'accountId', foreignField: '_id', as: 'account' } },
         { $unwind: '$account' },
         { $group: { _id: '$account.name', total: { $sum: '$amount' } } },
         { $sort: { total: -1 } },
       ]),
       Transaction.aggregate([
-        { $match: { userId: userObjId, type: 'debit' } },
+        { $match: { userId: userObjId, type: 'debit', ...EXPENSE_FILTER } },
         { $group: { _id: { $dateToString: { format: '%Y-%m', date: '$date' } }, total: { $sum: '$amount' } } },
         { $sort: { _id: -1 } },
         { $limit: 12 },

@@ -28,9 +28,11 @@ const transactionSchema = new Schema<ITransaction>({
   reference: { type: String },
   tags: [{ type: String }],
   source: { type: String, required: true },
-  hash: { type: String, required: true, unique: true },
+  hash: { type: String, required: true },
   isRecurring: { type: Boolean, default: false },
 }, { timestamps: true });
+
+transactionSchema.index({ userId: 1, hash: 1 }, { unique: true });
 
 transactionSchema.index({ userId: 1, date: -1 });
 transactionSchema.index({ userId: 1, category: 1 });

@@ -4,6 +4,7 @@ import { Transaction, Upload } from '../models';
 import { logger } from '../utils/logger';
 import { cleanStatementText } from '../utils/textCleaner';
 import { validateTransactions, ValidatedTransaction } from '../utils/validateTransactions';
+import { detectStatementSource } from '../utils/detectSource';
 import { appCache } from '../utils/cache';
 
 async function extractTextFromPDF(buffer: Buffer, password?: string): Promise<string> {
@@ -39,44 +40,56 @@ export const uploadService = {
    * Step 1: Parse PDF and return preview (NOT saved to DB)
    */
   async parseForPreview(buffer: Buffer, filename: string, userId: string, accountId: string, password?: string) {
-    // Check if same file was already parsed (cache by file hash)
+    // Cache AI parsing by file hash (expensive), but always re-validate (cheap)
     const fileHash = crypto.createHash('md5').update(buffer).digest('hex');
-    const cacheKey = `parse:${fileHash}:${accountId}`;
-    const cached = appCache.get(cacheKey);
-    if (cached) {
-      logger.info('Using cached parse result');
-      return cached;
+    const cacheKey = `aiparse:${fileHash}`;
+    let parsed = appCache.get(cacheKey);
+
+    if (!parsed) {
+      const text = await extractTextFromPDF(buffer, password);
+
+      if (!text || text.trim().length < 50) {
+        throw new Error('PDF contains insufficient text. It may be a scanned/image-based PDF. Please use a digital statement from your bank\'s website or app.');
+      }
+
+      const cleanedText = cleanStatementText(text);
+      if (cleanedText.length < 30) {
+        throw new Error('Could not find transaction data in this PDF. Please ensure this is a bank/credit card/UPI statement.');
+      }
+
+      // Detect source bank/app from PDF content
+      const detectedSource = detectStatementSource(text);
+
+      logger.info(`PDF: ${text.length} chars → cleaned: ${cleanedText.length} chars (${Math.round((1 - cleanedText.length / text.length) * 100)}% reduction)${detectedSource ? ` | Detected: ${detectedSource}` : ''}`);
+
+      parsed = await aiService.parseStatementText(cleanedText);
+
+      if (parsed.length === 0) {
+        throw new Error('AI could not extract any transactions from this statement. Please try a different format or contact support.');
+      }
+
+      // Cache AI result + detected source
+      appCache.set(cacheKey, { transactions: parsed, detectedSource }, 600);
+      parsed = { transactions: parsed, detectedSource };
+    } else {
+      logger.info('Using cached AI parse result (skipping AI call)');
     }
 
-    const text = await extractTextFromPDF(buffer, password);
+    // Always validate fresh against DB
+    const validated = await validateTransactions(parsed.transactions, accountId, userId);
 
-    if (!text || text.trim().length < 50) {
-      throw new Error('PDF contains insufficient text. It may be a scanned/image-based PDF. Please use a digital statement from your bank\'s website or app.');
+    // Check for account mismatch
+    const account = await import('../models').then(m => m.Account.findById(accountId));
+    let warning: string | undefined;
+    if (parsed.detectedSource && account) {
+      const accountName = `${account.name} ${account.bank}`.toLowerCase();
+      const detected = parsed.detectedSource.toLowerCase();
+      if (!accountName.includes(detected) && !detected.includes(account.bank.toLowerCase())) {
+        warning = `This looks like a ${parsed.detectedSource} statement, but you selected "${account.name}". Please verify the correct account.`;
+      }
     }
 
-    const cleanedText = cleanStatementText(text);
-    if (cleanedText.length < 30) {
-      throw new Error('Could not find transaction data in this PDF. Please ensure this is a bank/credit card/UPI statement.');
-    }
-
-    logger.info(`PDF: ${text.length} chars → cleaned: ${cleanedText.length} chars (${Math.round((1 - cleanedText.length / text.length) * 100)}% reduction)`);
-
-    // AI extraction
-    const parsed = await aiService.parseStatementText(cleanedText);
-
-    if (parsed.length === 0) {
-      throw new Error('AI could not extract any transactions from this statement. Please try a different format or contact support.');
-    }
-
-    // Validate
-    const validated = await validateTransactions(parsed, accountId, userId);
-
-    const result = { transactions: validated, filename, accountId, fileHash };
-
-    // Cache for 10 minutes (in case user goes back and re-submits)
-    appCache.set(cacheKey, result, 600);
-
-    return result;
+    return { transactions: validated, filename, accountId, fileHash, warning };
   },
 
   /**

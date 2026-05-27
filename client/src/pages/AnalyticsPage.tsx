@@ -1,10 +1,12 @@
 import { useGetAnalyticsQuery } from '@/services/api';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { BarChart3, TrendingDown, Calendar, Wallet, ShoppingBag, Repeat } from 'lucide-react';
 import { formatCurrency } from '@/utils/format';
 import { motion } from 'framer-motion';
+import { useState, useMemo } from 'react';
 import {
   PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   Legend, AreaChart, Area, RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
@@ -26,8 +28,47 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 };
 
 export default function AnalyticsPage() {
-  const { data, isLoading } = useGetAnalyticsQuery(undefined);
+  const [range, setRange] = useState('this-month');
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState('');
+
+  const dateParams = useMemo(() => {
+    const now = new Date();
+    const today = now.toISOString().split('T')[0];
+    switch (range) {
+      case 'this-month': return { from: new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0], to: today };
+      case 'last-month': {
+        const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        const end = new Date(now.getFullYear(), now.getMonth(), 0);
+        return { from: start.toISOString().split('T')[0], to: end.toISOString().split('T')[0] };
+      }
+      case '90-days': {
+        const start = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+        return { from: start.toISOString().split('T')[0], to: today };
+      }
+      case '6-months': {
+        const start = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+        return { from: start.toISOString().split('T')[0], to: today };
+      }
+      case 'this-year': return { from: `${now.getFullYear()}-01-01`, to: today };
+      case 'all': return {};
+      case 'custom': return customFrom && customTo ? { from: customFrom, to: customTo } : {};
+      default: return {};
+    }
+  }, [range, customFrom, customTo]);
+
+  const { data, isLoading } = useGetAnalyticsQuery(dateParams);
   const analytics = data?.data;
+
+  const rangeOptions = [
+    { value: 'this-month', label: 'This Month' },
+    { value: 'last-month', label: 'Last Month' },
+    { value: '90-days', label: 'Last 90 Days' },
+    { value: '6-months', label: '6 Months' },
+    { value: 'this-year', label: 'This Year' },
+    { value: 'all', label: 'All Time' },
+    { value: 'custom', label: 'Custom' },
+  ];
 
   if (isLoading) return <AnalyticsSkeleton />;
   if (!analytics) return <EmptyState icon={BarChart3} title="No analytics yet" description="Upload statements to see your spending insights" />;
@@ -40,6 +81,28 @@ export default function AnalyticsPage() {
 
   return (
     <div className="space-y-6">
+      {/* Date Range Selector */}
+      <div className="flex flex-wrap items-center gap-2">
+        {rangeOptions.map(opt => (
+          <Button
+            key={opt.value}
+            variant={range === opt.value ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setRange(opt.value)}
+            className="text-xs"
+          >
+            {opt.label}
+          </Button>
+        ))}
+        {range === 'custom' && (
+          <div className="flex items-center gap-2 ml-2">
+            <input type="date" value={customFrom} onChange={e => setCustomFrom(e.target.value)} className="rounded-md border border-input bg-background px-2 py-1 text-xs" />
+            <span className="text-xs text-muted-foreground">to</span>
+            <input type="date" value={customTo} onChange={e => setCustomTo(e.target.value)} className="rounded-md border border-input bg-background px-2 py-1 text-xs" />
+          </div>
+        )}
+      </div>
+
       {/* KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard

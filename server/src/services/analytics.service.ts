@@ -2,12 +2,17 @@ import mongoose from 'mongoose';
 import { Transaction } from '../models';
 
 export const analyticsService = {
-  async getFullAnalytics(userId: string) {
+  async getFullAnalytics(userId: string, from?: string, to?: string) {
     const userObjId = new mongoose.Types.ObjectId(userId);
     const now = new Date();
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+
+    // Date range
+    const endDate = to ? new Date(to) : now;
+    const startDate = from ? new Date(from) : new Date(now.getFullYear(), now.getMonth(), 1);
+    const startOfLastMonth = new Date(startDate.getFullYear(), startDate.getMonth() - 1, startDate.getDate());
+    const sixMonthsAgo = new Date(startDate.getFullYear(), startDate.getMonth() - 5, 1);
+
+    const dateFilter = { $gte: startDate, $lte: endDate };
 
     const [
       categoryBreakdown,
@@ -23,16 +28,16 @@ export const analyticsService = {
       frequentMerchant,
       accountBreakdown,
     ] = await Promise.all([
-      // Category breakdown (current month)
+      // Category breakdown (selected range)
       Transaction.aggregate([
-        { $match: { userId: userObjId, type: 'debit', date: { $gte: startOfMonth } } },
+        { $match: { userId: userObjId, type: 'debit', date: dateFilter } },
         { $group: { _id: '$category', total: { $sum: '$amount' }, count: { $sum: 1 } } },
         { $sort: { total: -1 } },
       ]),
 
-      // Monthly income vs expense (last 6 months)
+      // Monthly income vs expense (last 6 months from start)
       Transaction.aggregate([
-        { $match: { userId: userObjId, date: { $gte: sixMonthsAgo } } },
+        { $match: { userId: userObjId, date: { $gte: sixMonthsAgo, $lte: endDate } } },
         { $group: {
           _id: { month: { $dateToString: { format: '%Y-%m', date: '$date' } }, type: '$type' },
           total: { $sum: '$amount' },
@@ -48,9 +53,9 @@ export const analyticsService = {
         { $limit: 10 },
       ]),
 
-      // Daily spend (current month)
+      // Daily spend (selected range)
       Transaction.aggregate([
-        { $match: { userId: userObjId, type: 'debit', date: { $gte: startOfMonth } } },
+        { $match: { userId: userObjId, type: 'debit', date: dateFilter } },
         { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$date' } }, total: { $sum: '$amount' } } },
         { $sort: { _id: 1 } },
       ]),
@@ -62,9 +67,9 @@ export const analyticsService = {
         { $sort: { _id: 1 } },
       ]),
 
-      // Category trend (last 6 months, top 5 categories)
+      // Category trend (last 6 months)
       Transaction.aggregate([
-        { $match: { userId: userObjId, type: 'debit', date: { $gte: sixMonthsAgo } } },
+        { $match: { userId: userObjId, type: 'debit', date: { $gte: sixMonthsAgo, $lte: endDate } } },
         { $group: {
           _id: { month: { $dateToString: { format: '%Y-%m', date: '$date' } }, category: '$category' },
           total: { $sum: '$amount' },
@@ -83,9 +88,9 @@ export const analyticsService = {
         }},
       ]),
 
-      // This month totals
+      // Selected range totals
       Transaction.aggregate([
-        { $match: { userId: userObjId, date: { $gte: startOfMonth } } },
+        { $match: { userId: userObjId, date: dateFilter } },
         { $group: {
           _id: '$type',
           total: { $sum: '$amount' },
@@ -93,9 +98,9 @@ export const analyticsService = {
         }},
       ]),
 
-      // Last month totals
+      // Previous period totals (same duration before startDate)
       Transaction.aggregate([
-        { $match: { userId: userObjId, date: { $gte: startOfLastMonth, $lt: startOfMonth } } },
+        { $match: { userId: userObjId, date: { $gte: startOfLastMonth, $lt: startDate } } },
         { $group: { _id: '$type', total: { $sum: '$amount' } } },
       ]),
 
@@ -150,8 +155,8 @@ export const analyticsService = {
     const thisMonthExpense = thisMonthStats.find((s: any) => s._id === 'debit')?.total || 0;
     const thisMonthIncome = thisMonthStats.find((s: any) => s._id === 'credit')?.total || 0;
     const lastMonthExpense = lastMonthStats.find((s: any) => s._id === 'debit')?.total || 0;
-    const daysInMonth = now.getDate();
-    const avgDailySpend = daysInMonth > 0 ? Math.round(thisMonthExpense / daysInMonth) : 0;
+    const daysDiff = Math.max(1, Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)));
+    const avgDailySpend = Math.round(thisMonthExpense / daysDiff);
     const savingsRate = thisMonthIncome > 0 ? Math.round((thisMonthIncome - thisMonthExpense) / thisMonthIncome * 100) : 0;
 
     // Distribution labels

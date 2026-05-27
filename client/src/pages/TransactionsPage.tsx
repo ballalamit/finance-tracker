@@ -4,6 +4,7 @@ import { useToast } from '@/components/shared/Toast';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { Card, CardHeader, CardTitle, CardContent, Input, Button, Select, DatePicker, DataTable, type Column, type SelectOption } from '@/components/ui';
 import { Search, Download, X, Receipt } from '@/components/icons';
+import { formatCurrency } from '@/utils/format';
 
 export default function TransactionsPage() {
   const [page, setPage] = useState(1);
@@ -23,6 +24,7 @@ export default function TransactionsPage() {
   const transactions = data?.data?.transactions || [];
   const totalPages = data?.data?.totalPages || 1;
   const total = data?.data?.total || 0;
+  const summary = data?.data?.summary || { totalDebit: 0, totalCredit: 0, net: 0 };
   const accounts = accountsData?.data || [];
   const categories = categoriesData?.data || [];
 
@@ -108,6 +110,30 @@ export default function TransactionsPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Summary */}
+      {total > 0 && (
+        <div className="grid gap-4 grid-cols-3">
+          <Card>
+            <CardContent className="p-4 text-center">
+              <p className="text-xs text-muted-foreground">Total Spent{hasFilters ? ' (filtered)' : ''}</p>
+              <p className="text-lg font-bold text-destructive">{formatCurrency(summary.totalDebit)}</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4 text-center">
+              <p className="text-xs text-muted-foreground">Total Received{hasFilters ? ' (filtered)' : ''}</p>
+              <p className="text-lg font-bold text-green-500">{formatCurrency(summary.totalCredit)}</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4 text-center">
+              <p className="text-xs text-muted-foreground">Net{hasFilters ? ' (filtered)' : ''}</p>
+              <p className={`text-lg font-bold ${summary.net >= 0 ? 'text-green-500' : 'text-destructive'}`}>{formatCurrency(Math.abs(summary.net))}</p>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       {/* Table */}
       <Card>

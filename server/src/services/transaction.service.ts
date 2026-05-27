@@ -33,12 +33,22 @@ export const transactionService = {
     }
 
     const skip = (page - 1) * limit;
-    const [transactions, total] = await Promise.all([
+    const [transactions, total, summary] = await Promise.all([
       Transaction.find(filter).populate('accountId', 'name bank').sort(sort).skip(skip).limit(limit),
       Transaction.countDocuments(filter),
+      Transaction.aggregate([
+        { $match: filter },
+        { $group: {
+          _id: null,
+          totalDebit: { $sum: { $cond: [{ $eq: ['$type', 'debit'] }, '$amount', 0] } },
+          totalCredit: { $sum: { $cond: [{ $eq: ['$type', 'credit'] }, '$amount', 0] } },
+        }},
+      ]),
     ]);
 
-    return { transactions, total, page, totalPages: Math.ceil(total / limit) };
+    const totals = summary[0] || { totalDebit: 0, totalCredit: 0 };
+
+    return { transactions, total, page, totalPages: Math.ceil(total / limit), summary: { totalDebit: totals.totalDebit, totalCredit: totals.totalCredit, net: totals.totalCredit - totals.totalDebit } };
   },
 
   async updateCategory(transactionId: string, userId: string, category: string) {

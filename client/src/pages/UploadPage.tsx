@@ -226,15 +226,15 @@ export default function UploadPage() {
           <CardContent>
             <div className="space-y-2">
               {uploads.map((u: any) => (
-                <div key={u._id} className="flex items-center justify-between rounded-lg border p-3">
-                  <div className="flex items-center gap-3">
-                    <FileText className="h-4 w-4 text-muted-foreground" />
-                    <div>
-                      <p className="text-sm font-medium">{u.filename}</p>
+                <div key={u._id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border p-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium truncate">{u.filename}</p>
                       <p className="text-xs text-muted-foreground">{u.accountId?.name} • {new Date(u.createdAt).toLocaleDateString('en-IN')}</p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 ml-7 sm:ml-0">
                     <span className="text-xs text-muted-foreground">{u.transactionsCount} txns</span>
                     <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${u.status === 'completed' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : u.status === 'failed' ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400'}`}>
                       {u.status}

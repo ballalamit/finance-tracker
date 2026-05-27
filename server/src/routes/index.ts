@@ -39,6 +39,9 @@ router.get('/analytics', authenticate, analyticsController.getAnalytics);
 
 // AI Chat
 router.post('/chat', authenticate, chatController.ask);
+router.get('/chat/sessions', authenticate, chatController.getSessions);
+router.post('/chat/sessions', authenticate, chatController.createSession);
+router.delete('/chat/sessions/:id', authenticate, chatController.deleteSession);
 
 // Accounts
 router.get('/accounts', authenticate, accountController.getAll);

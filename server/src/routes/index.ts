@@ -8,6 +8,7 @@ import { dashboardController } from '../controllers/dashboard.controller';
 import { accountController } from '../controllers/account.controller';
 import { categoryController } from '../controllers/category.controller';
 import { analyticsController } from '../controllers/analytics.controller';
+import { chatController } from '../controllers/chat.controller';
 import { budgetController } from '../controllers/budget.controller';
 import { agentController } from '../controllers/agent.controller';
 
@@ -35,6 +36,9 @@ router.get('/dashboard/insights', authenticate, dashboardController.getInsights)
 
 // Analytics
 router.get('/analytics', authenticate, analyticsController.getAnalytics);
+
+// AI Chat
+router.post('/chat', authenticate, chatController.ask);
 
 // Accounts
 router.get('/accounts', authenticate, accountController.getAll);

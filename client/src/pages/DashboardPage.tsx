@@ -5,7 +5,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { TrendingDown, TrendingUp, Wallet, AlertTriangle, Sparkles, Upload, ArrowUpRight, ArrowDownRight } from 'lucide-react';
-import { AppPieChart, AppBarChart } from '@/components/charts';
+import { AppPieChart, AppBarChart, CategoryLegend } from '@/components/charts';
 import { motion } from 'framer-motion';
 
 export default function DashboardPage() {
@@ -100,7 +100,14 @@ export default function DashboardPage() {
           <CardHeader><CardTitle>Spending by Category</CardTitle></CardHeader>
           <CardContent>
             {stats.byCategory.length > 0 ? (
-              <AppPieChart data={stats.byCategory} dataKey="total" nameKey="_id" />
+              <div className="flex flex-col sm:flex-row items-center gap-4">
+                <div className="w-full sm:w-1/2">
+                  <AppPieChart data={stats.byCategory} dataKey="total" nameKey="_id" height={180} showLegend={false} />
+                </div>
+                <div className="w-full sm:w-1/2">
+                  <CategoryLegend data={stats.byCategory} maxItems={5} showPercent />
+                </div>
+              </div>
             ) : <EmptyChart message="No spending data" />}
           </CardContent>
         </Card>

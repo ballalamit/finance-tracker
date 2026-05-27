@@ -5,9 +5,8 @@ import { EmptyState } from '@/components/shared/EmptyState';
 import { DateRangeSelector } from '@/components/shared/DateRangeSelector';
 import { BarChart3, TrendingDown, Calendar, Wallet, ShoppingBag, Repeat } from 'lucide-react';
 import { formatCurrency } from '@/utils/format';
-import { motion } from 'framer-motion';
 import { useState, useMemo } from 'react';
-import { AppPieChart, AppBarChart, AppAreaChart, COLORS } from '@/components/charts';
+import { AppPieChart, AppBarChart, AppAreaChart, COLORS, StatCard, CategoryLegend, ProgressList } from '@/components/charts';
 import {
   ResponsiveContainer, RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
   LineChart, Line, Tooltip, Legend,
@@ -70,33 +69,36 @@ export default function AnalyticsPage() {
 
       {/* KPI Cards */}
       <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-        <KpiCard
+        <StatCard
           title="Avg. Daily Spend"
           value={formatCurrency(kpis.avgDailySpend)}
-          subtitle="This month"
+          subtitle="This period"
           icon={<Calendar className="h-4 w-4" />}
           color="blue"
         />
-        <KpiCard
-          title="This Month"
+        <StatCard
+          title="Total Spent"
           value={formatCurrency(kpis.thisMonthExpense)}
-          subtitle={spendChangePercent !== 0 ? `${spendChangePercent > 0 ? '↑' : '↓'} ${Math.abs(spendChangePercent)}% vs last month` : 'Same as last month'}
+          subtitle={spendChangePercent !== 0 ? `${spendChangePercent > 0 ? '↑' : '↓'} ${Math.abs(spendChangePercent)}% vs previous` : 'Same as previous'}
           icon={<TrendingDown className="h-4 w-4" />}
           color="red"
+          delay={0.05}
         />
-        <KpiCard
+        <StatCard
           title="Savings Rate"
           value={`${kpis.savingsRate}%`}
           subtitle="(Income - Expense) / Income"
           icon={<Wallet className="h-4 w-4" />}
           color={kpis.savingsRate >= 20 ? 'green' : 'orange'}
+          delay={0.1}
         />
-        <KpiCard
+        <StatCard
           title="Most Visited"
           value={kpis.frequentMerchant?._id || '—'}
           subtitle={kpis.frequentMerchant ? `${kpis.frequentMerchant.count} times • ${formatCurrency(kpis.frequentMerchant.total)}` : 'No data'}
           icon={<Repeat className="h-4 w-4" />}
           color="purple"
+          delay={0.15}
         />
       </div>
 
@@ -122,20 +124,14 @@ export default function AnalyticsPage() {
           <CardHeader><CardTitle>Where Money Goes</CardTitle></CardHeader>
           <CardContent>
             {categoryBreakdown.length > 0 ? (
-              <>
-                <AppPieChart data={categoryBreakdown} dataKey="total" nameKey="_id" height={200} showLegend={false} />
-                <div className="space-y-1.5 mt-2">
-                  {categoryBreakdown.slice(0, 5).map((c: any, i: number) => (
-                    <div key={c._id} className="flex items-center justify-between text-xs">
-                      <div className="flex items-center gap-2">
-                        <div className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: COLORS[i] }} />
-                        <span>{c._id}</span>
-                      </div>
-                      <span className="font-medium">{formatCurrency(c.total)}</span>
-                    </div>
-                  ))}
+              <div className="flex flex-col items-center gap-4">
+                <div className="w-full">
+                  <AppPieChart data={categoryBreakdown} dataKey="total" nameKey="_id" height={160} showLegend={false} />
                 </div>
-              </>
+                <div className="w-full">
+                  <CategoryLegend data={categoryBreakdown} maxItems={6} showPercent />
+                </div>
+              </div>
             ) : <EmptyChart />}
           </CardContent>
         </Card>
@@ -217,29 +213,7 @@ export default function AnalyticsPage() {
           <CardHeader><CardTitle>Spending by Account</CardTitle></CardHeader>
           <CardContent>
             {accountBreakdown.length > 0 ? (
-              <div className="space-y-3">
-                {accountBreakdown.map((a: any, i: number) => {
-                  const maxTotal = accountBreakdown[0]?.total || 1;
-                  const percent = Math.round((a.total / maxTotal) * 100);
-                  return (
-                    <div key={a._id} className="space-y-1">
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="font-medium">{a._id}</span>
-                        <span className="text-muted-foreground">{formatCurrency(a.total)} ({a.count} txns)</span>
-                      </div>
-                      <div className="h-2 rounded-full bg-muted overflow-hidden">
-                        <motion.div
-                          initial={{ width: 0 }}
-                          animate={{ width: `${percent}%` }}
-                          transition={{ duration: 0.8, delay: i * 0.1 }}
-                          className="h-full rounded-full"
-                          style={{ backgroundColor: COLORS[i % COLORS.length] }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              <ProgressList data={accountBreakdown} showCount />
             ) : <EmptyChart />}
           </CardContent>
         </Card>
@@ -261,30 +235,6 @@ export default function AnalyticsPage() {
         </Card>
       )}
     </div>
-  );
-}
-
-function KpiCard({ title, value, subtitle, icon, color }: { title: string; value: string; subtitle: string; icon: React.ReactNode; color: string }) {
-  const colorMap: Record<string, string> = {
-    blue: 'bg-blue-100 dark:bg-blue-900/30 text-blue-600',
-    red: 'bg-red-100 dark:bg-red-900/30 text-red-600',
-    green: 'bg-green-100 dark:bg-green-900/30 text-green-600',
-    orange: 'bg-orange-100 dark:bg-orange-900/30 text-orange-600',
-    purple: 'bg-purple-100 dark:bg-purple-900/30 text-purple-600',
-  };
-  return (
-    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-      <Card>
-        <CardContent className="p-4">
-          <div className="flex items-center justify-between mb-2">
-            <p className="text-xs text-muted-foreground">{title}</p>
-            <div className={`rounded-full p-1.5 ${colorMap[color]}`}>{icon}</div>
-          </div>
-          <p className="text-xl font-bold truncate">{value}</p>
-          <p className="text-[11px] text-muted-foreground mt-0.5">{subtitle}</p>
-        </CardContent>
-      </Card>
-    </motion.div>
   );
 }
 

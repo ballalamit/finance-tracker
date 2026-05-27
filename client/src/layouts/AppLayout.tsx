@@ -3,6 +3,7 @@ import { Outlet, Navigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { Sidebar } from '@/components/shared/Sidebar';
 import { Navbar } from '@/components/shared/Navbar';
+import { AIChatWidget } from '@/components/shared/AIChatWidget';
 import type { RootState } from '@/store';
 import { motion } from 'framer-motion';
 
@@ -32,6 +33,8 @@ export function AppLayout() {
           </motion.div>
         </main>
       </div>
+
+      <AIChatWidget />
     </div>
   );
 }

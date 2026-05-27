@@ -165,3 +165,6 @@ export function AppAreaChart({ data, xKey, series, height = 280 }: AppAreaChartP
 }
 
 export { COLORS, ChartTooltip };
+export { CategoryLegend } from './CategoryLegend';
+export { StatCard } from './StatCard';
+export { ProgressList } from './ProgressList';

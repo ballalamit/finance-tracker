@@ -40,7 +40,7 @@ Spending data:
 `;
 
 async function tryGemini(prompt: string): Promise<string | null> {
-  const models = ['gemini-2.5-flash', 'gemini-2.0-flash-lite'];
+  const models = ['gemini-2.5-flash-lite', 'gemini-3.5-flash'];
   for (const modelName of models) {
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
@@ -48,14 +48,23 @@ async function tryGemini(prompt: string): Promise<string | null> {
         const result = await model.generateContent(prompt);
         return result.response.text();
       } catch (error: any) {
-        const status = error?.status;
-        if (status === 404) break;
-        if (status === 503 || status === 429) {
+        const status = error?.status || error?.statusCode || error?.httpStatusCode;
+        const message = error?.message || '';
+        const isUnavailable = status === 503 || status === 429 || message.includes('503') || message.includes('429') || message.includes('overloaded') || message.includes('quota') || message.includes('RESOURCE_EXHAUSTED');
+        const isNotFound = status === 404 || message.includes('404') || message.includes('not found');
+
+        if (isNotFound) {
+          logger.warn(`Gemini ${modelName} not found, skipping`);
+          break;
+        }
+        if (isUnavailable) {
           logger.warn(`Gemini ${modelName} unavailable (attempt ${attempt}/2)`);
           await new Promise(r => setTimeout(r, attempt * 3000));
           continue;
         }
-        throw error;
+        // Unknown error - log and try next model
+        logger.warn(`Gemini ${modelName} error: ${message}`);
+        break;
       }
     }
   }
@@ -136,5 +145,9 @@ export const aiService = {
     } catch {
       return [];
     }
+  },
+
+  async generateChatResponse(prompt: string): Promise<string> {
+    return await callAI(prompt);
   },
 };

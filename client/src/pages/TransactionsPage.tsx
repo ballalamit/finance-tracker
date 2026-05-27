@@ -136,7 +136,7 @@ export default function TransactionsPage() {
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
             <Card>
               <CardContent className="p-4">
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-5">
                   <div>
                     <label className="text-xs font-medium text-muted-foreground mb-1 block">Account</label>
                     <Select options={accountOptions} placeholder="All" value={account} onChange={v => { setAccount(v); setPage(1); }} />
@@ -171,24 +171,24 @@ export default function TransactionsPage() {
 
       {/* Summary Strip */}
       {total > 0 && (
-        <div className="flex items-center gap-6 rounded-lg border bg-card px-5 py-3">
+        <div className="flex flex-wrap items-center gap-4 sm:gap-6 rounded-lg border bg-card px-4 sm:px-5 py-3">
           <div>
             <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Spent</p>
-            <p className="text-base font-bold text-destructive">{formatCurrency(summary.totalDebit)}</p>
+            <p className="text-sm sm:text-base font-bold text-destructive">{formatCurrency(summary.totalDebit)}</p>
           </div>
-          <div className="h-8 w-px bg-border" />
+          <div className="h-8 w-px bg-border hidden sm:block" />
           <div>
             <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Received</p>
-            <p className="text-base font-bold text-green-500">{formatCurrency(summary.totalCredit)}</p>
+            <p className="text-sm sm:text-base font-bold text-green-500">{formatCurrency(summary.totalCredit)}</p>
           </div>
-          <div className="h-8 w-px bg-border" />
+          <div className="h-8 w-px bg-border hidden sm:block" />
           <div>
             <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Net</p>
-            <p className={`text-base font-bold ${summary.net >= 0 ? 'text-green-500' : 'text-destructive'}`}>
+            <p className={`text-sm sm:text-base font-bold ${summary.net >= 0 ? 'text-green-500' : 'text-destructive'}`}>
               {summary.net >= 0 ? '+' : '−'}{formatCurrency(Math.abs(summary.net))}
             </p>
           </div>
-          <div className="ml-auto text-xs text-muted-foreground">
+          <div className="ml-auto text-xs text-muted-foreground hidden sm:block">
             {total} transaction{total !== 1 ? 's' : ''}{activeFilterCount > 0 ? ' (filtered)' : ''}
           </div>
         </div>

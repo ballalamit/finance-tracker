@@ -106,9 +106,9 @@ export default function SettingsPage() {
       <Card>
         <CardHeader><CardTitle>Accounts</CardTitle></CardHeader>
         <CardContent className="space-y-3">
-          <div className="flex flex-wrap gap-2">
-            <Input placeholder="Account name" value={newAccName} onChange={e => setNewAccName(e.target.value)} className="flex-1 min-w-[150px]" />
-            <Input placeholder="Bank" value={newAccBank} onChange={e => setNewAccBank(e.target.value)} className="w-32" />
+          <div className="flex flex-col sm:flex-row gap-2">
+            <Input placeholder="Account name" value={newAccName} onChange={e => setNewAccName(e.target.value)} className="flex-1" />
+            <Input placeholder="Bank" value={newAccBank} onChange={e => setNewAccBank(e.target.value)} className="sm:w-32" />
             <select value={newAccType} onChange={e => setNewAccType(e.target.value as any)} className="rounded-md border border-input bg-background px-3 py-2 text-sm">
               <option value="savings">Savings</option>
               <option value="credit_card">Credit Card</option>

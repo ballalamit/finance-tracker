@@ -130,7 +130,7 @@ export function DataTable<T>({
     <div className="space-y-3">
       {/* Toolbar */}
       {(showColumnToggle || headerActions) && (
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             {showColumnToggle && (
               <div className="relative">
@@ -282,7 +282,7 @@ export function DataTable<T>({
 
       {/* Footer: Pagination + Page Size */}
       {(totalPages > 1 || onPageSizeChange) && (
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             {onPageSizeChange && (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">

@@ -47,8 +47,8 @@ export function DateRangeSelector({ value, onChange, customFrom, customTo, onCus
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2 flex-wrap">
-        {/* Preset Pills */}
-        <div className="flex items-center gap-1 rounded-lg border bg-muted/50 p-1">
+        {/* Preset Pills - scrollable on mobile */}
+        <div className="flex items-center gap-1 rounded-lg border bg-muted/50 p-1 overflow-x-auto scrollbar-hide max-w-full">
           {presets.map(preset => (
             <button
               key={preset.value}
@@ -88,7 +88,7 @@ export function DateRangeSelector({ value, onChange, customFrom, customTo, onCus
             className="overflow-hidden"
           >
             <div className="flex items-center gap-3 rounded-lg border bg-card p-3">
-              <div className="flex items-center gap-2 flex-1">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1">
                 <div className="space-y-1 flex-1">
                   <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">Start Date</label>
                   <input
@@ -98,7 +98,7 @@ export function DateRangeSelector({ value, onChange, customFrom, customTo, onCus
                     className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
                   />
                 </div>
-                <ChevronDown className="h-4 w-4 text-muted-foreground rotate-[-90deg] mt-5" />
+                <ChevronDown className="h-4 w-4 text-muted-foreground rotate-[-90deg] hidden sm:block mt-5" />
                 <div className="space-y-1 flex-1">
                   <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">End Date</label>
                   <input

@@ -82,7 +82,7 @@ export default function AnalyticsPage() {
       />
 
       {/* KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
         <KpiCard
           title="Avg. Daily Spend"
           value={formatCurrency(kpis.avgDailySpend)}
@@ -114,7 +114,7 @@ export default function AnalyticsPage() {
       </div>
 
       {/* Row 1: Income vs Expense + Category Donut */}
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-6 grid-cols-1 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader><CardTitle>Income vs Expenses</CardTitle></CardHeader>
           <CardContent>
@@ -174,7 +174,7 @@ export default function AnalyticsPage() {
       </div>
 
       {/* Row 2: Top Merchants + Day of Week */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 grid-cols-1 lg:grid-cols-2">
         <Card>
           <CardHeader><CardTitle>Top Merchants</CardTitle></CardHeader>
           <CardContent>
@@ -210,7 +210,7 @@ export default function AnalyticsPage() {
       </div>
 
       {/* Row 3: Category Trend + Daily Spend */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 grid-cols-1 lg:grid-cols-2">
         <Card>
           <CardHeader><CardTitle>Category Trends (6 months)</CardTitle></CardHeader>
           <CardContent>
@@ -248,7 +248,7 @@ export default function AnalyticsPage() {
       </div>
 
       {/* Row 4: Distribution + Account Breakdown */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 grid-cols-1 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Transaction Size Distribution</CardTitle>

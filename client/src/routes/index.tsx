@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 const LoginPage = lazy(() => import('@/pages/LoginPage'));
 const RegisterPage = lazy(() => import('@/pages/RegisterPage'));
+const ForgotPasswordPage = lazy(() => import('@/pages/ForgotPasswordPage'));
 const DashboardPage = lazy(() => import('@/pages/DashboardPage'));
 const UploadPage = lazy(() => import('@/pages/UploadPage'));
 const TransactionsPage = lazy(() => import('@/pages/TransactionsPage'));
@@ -16,6 +17,7 @@ const Loader = () => <div className="p-6 space-y-4"><Skeleton className="h-8 w-4
 export const router = createBrowserRouter([
   { path: '/login', element: <Suspense fallback={<Loader />}><LoginPage /></Suspense> },
   { path: '/register', element: <Suspense fallback={<Loader />}><RegisterPage /></Suspense> },
+  { path: '/forgot-password', element: <Suspense fallback={<Loader />}><ForgotPasswordPage /></Suspense> },
   {
     path: '/',
     element: <AppLayout />,

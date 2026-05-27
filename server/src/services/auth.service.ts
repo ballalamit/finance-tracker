@@ -38,4 +38,18 @@ export const authService = {
     if (!user) throw new AppError('User not found', 404);
     return user;
   },
+
+  async verifyEmail(email: string) {
+    const user = await User.findOne({ email });
+    if (!user) throw new AppError('No account found with this email', 404);
+    return { exists: true };
+  },
+
+  async resetPassword(email: string, newPassword: string) {
+    const user = await User.findOne({ email });
+    if (!user) throw new AppError('No account found with this email', 404);
+    user.password = newPassword;
+    await user.save();
+    return { success: true };
+  },
 };

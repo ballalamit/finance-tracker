@@ -8,6 +8,7 @@ import { dashboardController } from '../controllers/dashboard.controller';
 import { accountController } from '../controllers/account.controller';
 import { categoryController } from '../controllers/category.controller';
 import { budgetController } from '../controllers/budget.controller';
+import { agentController } from '../controllers/agent.controller';
 
 const router = Router();
 
@@ -15,6 +16,8 @@ const router = Router();
 router.post('/auth/register', authController.register);
 router.post('/auth/login', authController.login);
 router.get('/auth/profile', authenticate, authController.getProfile);
+router.post('/auth/verify-email', authController.verifyEmail);
+router.post('/auth/reset-password', authController.resetPassword);
 
 // Upload
 router.post('/uploads', authenticate, upload.single('file'), uploadController.upload);
@@ -43,5 +46,10 @@ router.delete('/categories/:id', authenticate, categoryController.delete);
 // Budgets
 router.get('/budgets', authenticate, budgetController.getAll);
 router.post('/budgets', authenticate, budgetController.upsert);
+
+// Agents (no auth — internal CEO tool)
+router.post('/agents/run', agentController.runAgent);
+router.get('/agents/status', agentController.getStatus);
+router.get('/agents/tasks/:id', agentController.getTask);
 
 export default router;

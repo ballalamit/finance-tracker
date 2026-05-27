@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CEO Dashboard — AI Agents</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:system-ui,-apple-system,sans-serif;background:#0f172a;color:#e2e8f0;min-height:100vh;padding:24px}
+h1{font-size:1.8rem;margin-bottom:8px}
+.subtitle{color:#94a3b8;margin-bottom:24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-bottom:32px}
+.agent-card{background:#1e293b;border-radius:12px;padding:20px;border:1px solid #334155;transition:border-color .2s}
+.agent-card:hover{border-color:#3b82f6}
+.agent-name{font-weight:600;font-size:1.1rem;margin-bottom:4px}
+.agent-role{color:#94a3b8;font-size:.85rem;margin-bottom:12px}
+.status{display:inline-block;padding:2px 10px;border-radius:12px;font-size:.75rem;font-weight:500}
+.status-idle{background:#1e3a5f;color:#60a5fa}
+.status-running{background:#164e3a;color:#34d399;animation:pulse 1.5s infinite}
+.status-completed{background:#1a3a1a;color:#4ade80}
+.status-failed{background:#3b1a1a;color:#f87171}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.task-form{background:#1e293b;border-radius:12px;padding:20px;margin-bottom:32px;border:1px solid #334155}
+.task-form select,.task-form textarea,.task-form button{width:100%;padding:10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;margin-bottom:12px;font-size:.9rem}
+.task-form textarea{min-height:80px;resize:vertical}
+.task-form button{background:#3b82f6;border:none;cursor:pointer;font-weight:600}
+.task-form button:hover{background:#2563eb}
+.tasks-list{background:#1e293b;border-radius:12px;padding:20px;border:1px solid #334155}
+.tasks-list h2{margin-bottom:16px;font-size:1.2rem}
+.task-item{padding:12px;border-bottom:1px solid #334155;cursor:pointer}
+.task-item:last-child{border-bottom:none}
+.task-item:hover{background:#334155;border-radius:8px}
+.task-meta{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.task-agent{font-weight:600;font-size:.9rem}
+.task-desc{color:#94a3b8;font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:100;align-items:center;justify-content:center;padding:24px}
+.modal.active{display:flex}
+.modal-content{background:#1e293b;border-radius:12px;padding:24px;max-width:700px;width:100%;max-height:80vh;overflow-y:auto;border:1px solid #334155}
+.modal-content h3{margin-bottom:12px}
+.modal-content pre{background:#0f172a;padding:16px;border-radius:8px;overflow-x:auto;font-size:.85rem;white-space:pre-wrap;word-break:break-word}
+.close-btn{float:right;background:none;border:none;color:#94a3b8;font-size:1.5rem;cursor:pointer}
+.empty{color:#64748b;text-align:center;padding:40px}
+</style>
+</head>
+<body>
+<h1>🏢 CEO Dashboard</h1>
+<p class="subtitle">Your AI team at a glance — monitor, delegate, review.</p>
+
+<div class="grid" id="agents-grid"></div>
+
+<div class="task-form">
+  <h2 style="margin-bottom:12px">Assign Task to Agent</h2>
+  <select id="agent-select"></select>
+  <textarea id="task-input" placeholder="Describe the task..."></textarea>
+  <button onclick="assignTask()">🚀 Run Agent</button>
+</div>
+
+<div class="tasks-list">
+  <h2>Recent Activity</h2>
+  <div id="tasks-container"><p class="empty">No tasks yet. Assign one above.</p></div>
+</div>
+
+<div class="modal" id="modal" onclick="closeModal(event)">
+  <div class="modal-content">
+    <button class="close-btn" onclick="document.getElementById('modal').classList.remove('active')">&times;</button>
+    <h3 id="modal-title"></h3>
+    <p id="modal-meta" style="color:#94a3b8;margin-bottom:12px;font-size:.85rem"></p>
+    <pre id="modal-output"></pre>
+  </div>
+</div>
+
+<script>
+const API = '/api/v1/agents';
+const headers = {'Content-Type':'application/json'};
+let agentsLoaded = false;
+let agentsList = [];
+
+async function fetchStatus(){
+  const res = await fetch(`${API}/status`,{headers});
+  return res.json();
+}
+
+async function initAgents(data){
+  if(agentsLoaded) return;
+  agentsList = data.agents;
+  const select = document.getElementById('agent-select');
+  select.innerHTML = data.agents.map(a=>`<option value="${a.key}">${a.name}</option>`).join('');
+  agentsLoaded = true;
+}
+
+async function render(){
+  const data = await fetchStatus();
+  initAgents(data);
+
+  // Render agent cards
+  const grid = document.getElementById('agents-grid');
+  const lastTaskByAgent = {};
+  data.recentTasks.forEach(t=>{if(!lastTaskByAgent[t.agent])lastTaskByAgent[t.agent]=t});
+
+  grid.innerHTML = data.agents.map(a=>{
+    const last = lastTaskByAgent[a.key];
+    const status = last ? last.status : 'idle';
+    return `<div class="agent-card">
+      <div class="agent-name">${a.name}</div>
+      <div class="agent-role">${a.role}</div>
+      <span class="status status-${status}">${status}</span>
+    </div>`;
+  }).join('');
+
+  // Render tasks
+  const container = document.getElementById('tasks-container');
+  if(!data.recentTasks.length){container.innerHTML='<p class="empty">No tasks yet.</p>';return}
+  container.innerHTML = data.recentTasks.map(t=>`
+    <div class="task-item" onclick="showTask('${t._id}')">
+      <div class="task-meta">
+        <span class="task-agent">${agentsList.find(a=>a.key===t.agent)?.name||t.agent}</span>
+        <span class="status status-${t.status}">${t.status}</span>
+      </div>
+      <div class="task-desc">${t.task}</div>
+    </div>`).join('');
+}
+
+async function assignTask(){
+  const agent = document.getElementById('agent-select').value;
+  const task = document.getElementById('task-input').value.trim();
+  if(!task) return alert('Enter a task');
+  await fetch(`${API}/run`,{method:'POST',headers,body:JSON.stringify({agent,task})});
+  document.getElementById('task-input').value='';
+  render();
+}
+
+async function showTask(id){
+  const res = await fetch(`${API}/tasks/${id}`,{headers});
+  const t = await res.json();
+  document.getElementById('modal-title').textContent = `${t.agent} — ${t.status}`;
+  document.getElementById('modal-meta').textContent = `Started: ${new Date(t.startedAt).toLocaleString()} | Completed: ${t.completedAt?new Date(t.completedAt).toLocaleString():'—'}`;
+  document.getElementById('modal-output').textContent = t.output || 'Waiting for output...';
+  document.getElementById('modal').classList.add('active');
+}
+
+function closeModal(e){if(e.target===e.currentTarget)e.target.classList.remove('active')}
+
+render();
+setInterval(render, 10000); // Refresh every 10s instead of 5s
+</script>
+</body>
+</html>

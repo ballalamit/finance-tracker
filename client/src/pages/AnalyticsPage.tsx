@@ -7,25 +7,12 @@ import { BarChart3, TrendingDown, Calendar, Wallet, ShoppingBag, Repeat } from '
 import { formatCurrency } from '@/utils/format';
 import { motion } from 'framer-motion';
 import { useState, useMemo } from 'react';
+import { AppPieChart, AppBarChart, AppAreaChart, COLORS } from '@/components/charts';
 import {
-  PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
-  Legend, AreaChart, Area, RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
-  LineChart, Line,
+  ResponsiveContainer, RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
+  LineChart, Line, Tooltip, Legend,
 } from 'recharts';
-
-const COLORS = ['#6366f1', '#ec4899', '#f97316', '#22c55e', '#06b6d4', '#eab308', '#8b5cf6', '#ef4444', '#64748b', '#10b981', '#d946ef', '#0ea5e9'];
-
-const CustomTooltip = ({ active, payload, label }: any) => {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="rounded-lg border bg-card p-3 shadow-md text-sm">
-      <p className="font-medium mb-1">{label}</p>
-      {payload.map((p: any, i: number) => (
-        <p key={i} style={{ color: p.color }} className="text-xs">{p.name}: {formatCurrency(p.value)}</p>
-      ))}
-    </div>
-  );
-};
+import { ChartTooltip } from '@/components/charts';
 
 export default function AnalyticsPage() {
   const [range, setRange] = useState('this-month');
@@ -119,26 +106,14 @@ export default function AnalyticsPage() {
           <CardHeader><CardTitle>Income vs Expenses</CardTitle></CardHeader>
           <CardContent>
             {monthlyIncomeVsExpense.length > 0 ? (
-              <ResponsiveContainer width="100%" height={280}>
-                <AreaChart data={monthlyIncomeVsExpense}>
-                  <defs>
-                    <linearGradient id="incomeGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#22c55e" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="#22c55e" stopOpacity={0} />
-                    </linearGradient>
-                    <linearGradient id="expenseGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="#ef4444" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} tickFormatter={v => `₹${(v/1000).toFixed(0)}K`} />
-                  <Tooltip content={<CustomTooltip />} />
-                  <Legend wrapperStyle={{ fontSize: '12px' }} />
-                  <Area type="monotone" dataKey="income" name="Income" stroke="#22c55e" fill="url(#incomeGrad)" strokeWidth={2} />
-                  <Area type="monotone" dataKey="expense" name="Expense" stroke="#ef4444" fill="url(#expenseGrad)" strokeWidth={2} />
-                </AreaChart>
-              </ResponsiveContainer>
+              <AppAreaChart
+                data={monthlyIncomeVsExpense}
+                xKey="month"
+                series={[
+                  { dataKey: 'income', name: 'Income', color: '#22c55e' },
+                  { dataKey: 'expense', name: 'Expense', color: '#ef4444' },
+                ]}
+              />
             ) : <EmptyChart />}
           </CardContent>
         </Card>
@@ -148,14 +123,7 @@ export default function AnalyticsPage() {
           <CardContent>
             {categoryBreakdown.length > 0 ? (
               <>
-                <ResponsiveContainer width="100%" height={200}>
-                  <PieChart>
-                    <Pie data={categoryBreakdown} dataKey="total" nameKey="_id" cx="50%" cy="50%" innerRadius={50} outerRadius={80}>
-                      {categoryBreakdown.map((_: any, i: number) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
-                    </Pie>
-                    <Tooltip formatter={(v: number) => formatCurrency(v)} />
-                  </PieChart>
-                </ResponsiveContainer>
+                <AppPieChart data={categoryBreakdown} dataKey="total" nameKey="_id" height={200} showLegend={false} />
                 <div className="space-y-1.5 mt-2">
                   {categoryBreakdown.slice(0, 5).map((c: any, i: number) => (
                     <div key={c._id} className="flex items-center justify-between text-xs">
@@ -179,14 +147,7 @@ export default function AnalyticsPage() {
           <CardHeader><CardTitle>Top Merchants</CardTitle></CardHeader>
           <CardContent>
             {topMerchants.length > 0 ? (
-              <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={topMerchants} layout="vertical" margin={{ left: 20 }}>
-                  <XAxis type="number" tick={{ fontSize: 11 }} tickFormatter={v => `₹${(v/1000).toFixed(0)}K`} />
-                  <YAxis type="category" dataKey="_id" tick={{ fontSize: 11 }} width={100} />
-                  <Tooltip content={<CustomTooltip />} />
-                  <Bar dataKey="total" name="Total Spent" fill="#6366f1" radius={[0, 4, 4, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              <AppBarChart data={topMerchants} dataKey="total" xKey="_id" name="Total Spent" layout="vertical" height={300} />
             ) : <EmptyChart />}
           </CardContent>
         </Card>
@@ -200,7 +161,7 @@ export default function AnalyticsPage() {
                   <PolarGrid strokeDasharray="3 3" />
                   <PolarAngleAxis dataKey="day" tick={{ fontSize: 12 }} />
                   <PolarRadiusAxis tick={{ fontSize: 10 }} tickFormatter={v => `₹${(v/1000).toFixed(0)}K`} />
-                  <Tooltip content={<CustomTooltip />} />
+                  <Tooltip content={<ChartTooltip />} />
                   <Radar name="Total Spent" dataKey="total" stroke="#8b5cf6" fill="#8b5cf6" fillOpacity={0.3} strokeWidth={2} />
                 </RadarChart>
               </ResponsiveContainer>
@@ -217,10 +178,8 @@ export default function AnalyticsPage() {
             {categoryTrend.length > 0 ? (
               <ResponsiveContainer width="100%" height={280}>
                 <LineChart data={categoryTrend}>
-                  <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} tickFormatter={v => `₹${(v/1000).toFixed(0)}K`} />
-                  <Tooltip content={<CustomTooltip />} />
-                  <Legend wrapperStyle={{ fontSize: '11px' }} />
+                  <Tooltip content={<ChartTooltip />} />
+                  <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: '11px' }} />
                   {topCategories.map((cat: string, i: number) => (
                     <Line key={cat} type="monotone" dataKey={cat} name={cat} stroke={COLORS[i]} strokeWidth={2} dot={false} />
                   ))}
@@ -234,14 +193,7 @@ export default function AnalyticsPage() {
           <CardHeader><CardTitle>Daily Spending (This Month)</CardTitle></CardHeader>
           <CardContent>
             {dailySpend.length > 0 ? (
-              <ResponsiveContainer width="100%" height={280}>
-                <BarChart data={dailySpend}>
-                  <XAxis dataKey="_id" tick={{ fontSize: 10 }} tickFormatter={v => v.split('-')[2]} />
-                  <YAxis tick={{ fontSize: 11 }} tickFormatter={v => `₹${(v/1000).toFixed(0)}K`} />
-                  <Tooltip content={<CustomTooltip />} labelFormatter={l => `Date: ${l}`} />
-                  <Bar dataKey="total" name="Spent" fill="#f97316" radius={[2, 2, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              <AppBarChart data={dailySpend} dataKey="total" xKey="_id" name="Spent" color="#f97316" formatXAxis={v => v.split('-')[2]} />
             ) : <EmptyChart />}
           </CardContent>
         </Card>
@@ -256,14 +208,7 @@ export default function AnalyticsPage() {
           </CardHeader>
           <CardContent>
             {spendDistribution.length > 0 ? (
-              <ResponsiveContainer width="100%" height={250}>
-                <BarChart data={spendDistribution}>
-                  <XAxis dataKey="range" tick={{ fontSize: 10 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
-                  <Tooltip formatter={(v: number, name: string) => name === 'count' ? `${v} transactions` : formatCurrency(v)} />
-                  <Bar dataKey="count" name="count" fill="#06b6d4" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              <AppBarChart data={spendDistribution} dataKey="count" xKey="range" name="Transactions" color="#06b6d4" />
             ) : <EmptyChart />}
           </CardContent>
         </Card>

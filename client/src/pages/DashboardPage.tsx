@@ -5,10 +5,8 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { TrendingDown, TrendingUp, Wallet, AlertTriangle, Sparkles, Upload, ArrowUpRight, ArrowDownRight } from 'lucide-react';
-import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { AppPieChart, AppBarChart } from '@/components/charts';
 import { motion } from 'framer-motion';
-
-const COLORS = ['#6366f1', '#ec4899', '#f97316', '#22c55e', '#06b6d4', '#eab308', '#8b5cf6', '#ef4444', '#64748b', '#10b981'];
 
 export default function DashboardPage() {
   const { data, isLoading } = useGetDashboardQuery(undefined);
@@ -102,15 +100,7 @@ export default function DashboardPage() {
           <CardHeader><CardTitle>Spending by Category</CardTitle></CardHeader>
           <CardContent>
             {stats.byCategory.length > 0 ? (
-              <ResponsiveContainer width="100%" height={300}>
-                <PieChart>
-                  <Pie data={stats.byCategory} dataKey="total" nameKey="_id" cx="50%" cy="50%" outerRadius={90}>
-                    {stats.byCategory.map((_: any, i: number) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
-                  </Pie>
-                  <Tooltip formatter={(v: number) => `₹${v.toLocaleString('en-IN')}`} />
-                  <Legend layout="vertical" align="right" verticalAlign="middle" wrapperStyle={{ fontSize: '12px' }} />
-                </PieChart>
-              </ResponsiveContainer>
+              <AppPieChart data={stats.byCategory} dataKey="total" nameKey="_id" />
             ) : <EmptyChart message="No spending data" />}
           </CardContent>
         </Card>
@@ -119,14 +109,7 @@ export default function DashboardPage() {
           <CardHeader><CardTitle>Monthly Trend</CardTitle></CardHeader>
           <CardContent>
             {stats.monthlyTrend.length > 0 ? (
-              <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={stats.monthlyTrend}>
-                  <XAxis dataKey="_id" tick={{ fontSize: 12 }} />
-                  <YAxis tick={{ fontSize: 12 }} />
-                  <Tooltip formatter={(v: number) => `₹${v.toLocaleString('en-IN')}`} />
-                  <Bar dataKey="total" fill="#6366f1" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              <AppBarChart data={stats.monthlyTrend} dataKey="total" xKey="_id" name="Spending" />
             ) : <EmptyChart message="No trend data" />}
           </CardContent>
         </Card>

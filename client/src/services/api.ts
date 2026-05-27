@@ -22,6 +22,7 @@ export const api = createApi({
     // Dashboard
     getDashboard: builder.query({ query: () => '/dashboard/stats', providesTags: ['Dashboard'] }),
     getInsights: builder.query({ query: () => '/dashboard/insights', providesTags: ['Dashboard'] }),
+    getAnalytics: builder.query({ query: () => '/analytics', providesTags: ['Dashboard'] }),
 
     // Transactions
     getTransactions: builder.query({
@@ -73,6 +74,7 @@ export const {
   useGetProfileQuery,
   useGetDashboardQuery,
   useGetInsightsQuery,
+  useGetAnalyticsQuery,
   useGetTransactionsQuery,
   useUpdateCategoryMutation,
   useUploadStatementMutation,

@@ -7,6 +7,7 @@ import { transactionController } from '../controllers/transaction.controller';
 import { dashboardController } from '../controllers/dashboard.controller';
 import { accountController } from '../controllers/account.controller';
 import { categoryController } from '../controllers/category.controller';
+import { analyticsController } from '../controllers/analytics.controller';
 import { budgetController } from '../controllers/budget.controller';
 import { agentController } from '../controllers/agent.controller';
 
@@ -31,6 +32,9 @@ router.patch('/transactions/:id/tag', authenticate, transactionController.addTag
 // Dashboard
 router.get('/dashboard/stats', authenticate, dashboardController.getStats);
 router.get('/dashboard/insights', authenticate, dashboardController.getInsights);
+
+// Analytics
+router.get('/analytics', authenticate, analyticsController.getAnalytics);
 
 // Accounts
 router.get('/accounts', authenticate, accountController.getAll);

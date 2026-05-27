@@ -29,6 +29,7 @@ export {
   RotateCcw,
   Search,
   LogOut,
+  Filter,
 
   // Status
   CheckCircle,

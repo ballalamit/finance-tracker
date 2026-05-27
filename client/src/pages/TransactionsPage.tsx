@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { useGetTransactionsQuery, useGetAccountsQuery, useGetCategoriesQuery, useUpdateCategoryMutation } from '@/services/api';
 import { useToast } from '@/components/shared/Toast';
 import { EmptyState } from '@/components/shared/EmptyState';
-import { Card, CardHeader, CardTitle, CardContent, Input, Button, Select, DatePicker, DataTable, type Column, type SelectOption } from '@/components/ui';
-import { Search, Download, X, Receipt } from '@/components/icons';
+import { Card, CardContent, Button, Select, DataTable, type Column, type SelectOption } from '@/components/ui';
+import { Search, Download, X, Receipt, Filter, TrendingDown, TrendingUp } from '@/components/icons';
 import { formatCurrency } from '@/utils/format';
+import { Input } from '@/components/ui/input';
+import { motion, AnimatePresence } from 'framer-motion';
 
 export default function TransactionsPage() {
   const [page, setPage] = useState(1);
@@ -15,7 +17,7 @@ export default function TransactionsPage() {
   const [type, setType] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [dateError, setDateError] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
 
   const { data, isLoading } = useGetTransactionsQuery({ page, limit: pageSize, search, account, category, type, from, to });
   const { data: accountsData } = useGetAccountsQuery(undefined);
@@ -30,26 +32,14 @@ export default function TransactionsPage() {
   const accounts = accountsData?.data || [];
   const categories = categoriesData?.data || [];
 
-  const hasFilters = search || account || category || type || from || to;
+  const activeFilterCount = [account, category, type, from, to].filter(Boolean).length;
 
   const accountOptions: SelectOption[] = accounts.map((a: any) => ({ value: a._id, label: a.name }));
   const categoryOptions: SelectOption[] = categories.map((c: any) => ({ value: c.name, label: c.name }));
-  const typeOptions: SelectOption[] = [{ value: 'debit', label: 'Debit' }, { value: 'credit', label: 'Credit' }];
-
-  const handleDateChange = (field: 'from' | 'to', value: string) => {
-    if (field === 'from') {
-      setFrom(value);
-      if (to && value > to) { setDateError('Start date cannot be after end date'); return; }
-    } else {
-      setTo(value);
-      if (from && value < from) { setDateError('End date cannot be before start date'); return; }
-    }
-    setDateError('');
-    setPage(1);
-  };
+  const typeOptions: SelectOption[] = [{ value: 'debit', label: 'Expenses' }, { value: 'credit', label: 'Income' }];
 
   const clearFilters = () => {
-    setSearch(''); setAccount(''); setCategory(''); setType(''); setFrom(''); setTo(''); setDateError(''); setPage(1);
+    setAccount(''); setCategory(''); setType(''); setFrom(''); setTo(''); setPage(1);
   };
 
   const handleCategoryUpdate = async (id: string, newCategory: string) => {
@@ -63,9 +53,9 @@ export default function TransactionsPage() {
 
   const exportCSV = () => {
     if (transactions.length === 0) { toast('No transactions to export', 'error'); return; }
-    const headers = 'Date,Merchant,Description,Amount,Type,Category,Account\n';
+    const headers = 'Date,Merchant,Amount,Type,Category,Account\n';
     const rows = transactions.map((t: any) =>
-      `${new Date(t.date).toLocaleDateString('en-IN')},"${t.merchant}","${t.description}",${t.amount},${t.type},${t.category},${t.accountId?.name || ''}`
+      `${new Date(t.date).toLocaleDateString('en-IN')},"${t.merchant}",${t.amount},${t.type},${t.category},${t.accountId?.name || ''}`
     ).join('\n');
     const blob = new Blob([headers + rows], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
@@ -75,28 +65,21 @@ export default function TransactionsPage() {
 
   const columns: Column<any>[] = [
     {
-      key: 'date', header: 'Date', sortable: true, width: '110px', filterable: false,
-      render: (t) => <span className="whitespace-nowrap text-muted-foreground">{new Date(t.date).toLocaleDateString('en-IN')}</span>
-    },
-    {
-      key: 'merchant', header: 'Merchant', sortable: true,
+      key: 'info', header: 'Transaction', sortable: true, filterable: false,
       render: (t) => (
-        <div>
-          <p className="font-medium">{t.merchant}</p>
-          {t.description !== t.merchant && <p className="text-xs text-muted-foreground truncate max-w-[200px]">{t.description}</p>}
+        <div className="flex items-center gap-3">
+          <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${t.type === 'debit' ? 'bg-red-100 dark:bg-red-900/30' : 'bg-green-100 dark:bg-green-900/30'}`}>
+            {t.type === 'debit' ? <TrendingDown className="h-3.5 w-3.5 text-red-500" /> : <TrendingUp className="h-3.5 w-3.5 text-green-500" />}
+          </div>
+          <div className="min-w-0">
+            <p className="font-medium truncate">{t.merchant}</p>
+            <p className="text-xs text-muted-foreground">{new Date(t.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} • {t.accountId?.name || ''}</p>
+          </div>
         </div>
       )
     },
     {
-      key: 'amount', header: 'Amount', sortable: true, align: 'right', width: '130px',
-      render: (t) => (
-        <span className={`font-semibold ${t.type === 'debit' ? 'text-destructive' : 'text-green-500'}`}>
-          {t.type === 'debit' ? '−' : '+'}{formatCurrency(t.amount)}
-        </span>
-      )
-    },
-    {
-      key: 'category', header: 'Category', width: '160px',
+      key: 'category', header: 'Category', width: '160px', filterable: false,
       render: (t) => (
         <Select
           options={categoryOptions}
@@ -107,99 +90,132 @@ export default function TransactionsPage() {
       )
     },
     {
-      key: 'account', header: 'Account', hideable: true, width: '140px',
-      render: (t) => <span className="text-xs text-muted-foreground">{t.accountId?.name}</span>
+      key: 'amount', header: 'Amount', sortable: true, align: 'right', width: '120px', filterable: false,
+      render: (t) => (
+        <span className={`font-semibold tabular-nums ${t.type === 'debit' ? 'text-destructive' : 'text-green-500'}`}>
+          {t.type === 'debit' ? '−' : '+'}{formatCurrency(t.amount)}
+        </span>
+      )
     },
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Filters */}
-      <Card>
-        <CardContent className="p-4 space-y-3">
-          <div className="flex flex-wrap gap-3">
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input placeholder="Search merchant or description..." value={search} onChange={e => { setSearch((e.target as HTMLInputElement).value); setPage(1); }} className="pl-9" />
-            </div>
-            <Select options={accountOptions} placeholder="All Accounts" value={account} onChange={v => { setAccount(v); setPage(1); }} />
-            <Select options={categoryOptions} placeholder="All Categories" value={category} onChange={v => { setCategory(v); setPage(1); }} />
-            <Select options={typeOptions} placeholder="All Types" value={type} onChange={v => { setType(v); setPage(1); }} />
-          </div>
-          <div className="flex flex-wrap items-end gap-3">
-            <DatePicker label="From" value={from} onChange={v => handleDateChange('from', v)} error={dateError && from ? dateError : undefined} />
-            <DatePicker label="To" value={to} onChange={v => handleDateChange('to', v)} error={dateError && to ? dateError : undefined} />
-            {hasFilters && (
-              <Button variant="ghost" size="sm" onClick={clearFilters} className="gap-1 mb-0.5">
-                <X className="h-3 w-3" /> Clear all
-              </Button>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+    <div className="space-y-4">
+      {/* Header: Search + Actions */}
+      <div className="flex items-center gap-3">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search transactions..."
+            value={search}
+            onChange={e => { setSearch((e.target as HTMLInputElement).value); setPage(1); }}
+            className="pl-9"
+          />
+        </div>
+        <Button
+          variant={showFilters ? 'secondary' : 'outline'}
+          size="sm"
+          onClick={() => setShowFilters(!showFilters)}
+          className="gap-1.5 shrink-0"
+        >
+          <Filter className="h-3.5 w-3.5" />
+          Filters
+          {activeFilterCount > 0 && (
+            <span className="ml-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] text-primary-foreground">{activeFilterCount}</span>
+          )}
+        </Button>
+        <Button variant="outline" size="sm" onClick={exportCSV} className="gap-1.5 shrink-0">
+          <Download className="h-3.5 w-3.5" /> Export
+        </Button>
+      </div>
 
-      {/* Summary */}
+      {/* Expandable Filters */}
+      <AnimatePresence>
+        {showFilters && (
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+            <Card>
+              <CardContent className="p-4">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground mb-1 block">Account</label>
+                    <Select options={accountOptions} placeholder="All" value={account} onChange={v => { setAccount(v); setPage(1); }} />
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground mb-1 block">Category</label>
+                    <Select options={categoryOptions} placeholder="All" value={category} onChange={v => { setCategory(v); setPage(1); }} />
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground mb-1 block">Type</label>
+                    <Select options={typeOptions} placeholder="All" value={type} onChange={v => { setType(v); setPage(1); }} />
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground mb-1 block">From</label>
+                    <Input type="date" value={from} onChange={e => { setFrom((e.target as HTMLInputElement).value); setPage(1); }} />
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground mb-1 block">To</label>
+                    <Input type="date" value={to} onChange={e => { setTo((e.target as HTMLInputElement).value); setPage(1); }} />
+                  </div>
+                </div>
+                {activeFilterCount > 0 && (
+                  <Button variant="ghost" size="sm" onClick={clearFilters} className="mt-3 gap-1 text-xs">
+                    <X className="h-3 w-3" /> Clear {activeFilterCount} filter{activeFilterCount > 1 ? 's' : ''}
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Summary Strip */}
       {total > 0 && (
-        <div className="grid gap-4 grid-cols-3">
-          <Card>
-            <CardContent className="p-4 text-center">
-              <p className="text-xs text-muted-foreground">Total Spent{hasFilters ? ' (filtered)' : ''}</p>
-              <p className="text-lg font-bold text-destructive">{formatCurrency(summary.totalDebit)}</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4 text-center">
-              <p className="text-xs text-muted-foreground">Total Received{hasFilters ? ' (filtered)' : ''}</p>
-              <p className="text-lg font-bold text-green-500">{formatCurrency(summary.totalCredit)}</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4 text-center">
-              <p className="text-xs text-muted-foreground">Net{hasFilters ? ' (filtered)' : ''}</p>
-              <p className={`text-lg font-bold ${summary.net >= 0 ? 'text-green-500' : 'text-destructive'}`}>
-                {summary.net >= 0 ? '+' : '−'}{formatCurrency(Math.abs(summary.net))}
-              </p>
-            </CardContent>
-          </Card>
+        <div className="flex items-center gap-6 rounded-lg border bg-card px-5 py-3">
+          <div>
+            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Spent</p>
+            <p className="text-base font-bold text-destructive">{formatCurrency(summary.totalDebit)}</p>
+          </div>
+          <div className="h-8 w-px bg-border" />
+          <div>
+            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Received</p>
+            <p className="text-base font-bold text-green-500">{formatCurrency(summary.totalCredit)}</p>
+          </div>
+          <div className="h-8 w-px bg-border" />
+          <div>
+            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Net</p>
+            <p className={`text-base font-bold ${summary.net >= 0 ? 'text-green-500' : 'text-destructive'}`}>
+              {summary.net >= 0 ? '+' : '−'}{formatCurrency(Math.abs(summary.net))}
+            </p>
+          </div>
+          <div className="ml-auto text-xs text-muted-foreground">
+            {total} transaction{total !== 1 ? 's' : ''}{activeFilterCount > 0 ? ' (filtered)' : ''}
+          </div>
         </div>
       )}
 
       {/* Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Transactions</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <DataTable
-            columns={columns}
-            data={transactions}
-            isLoading={isLoading}
-            page={page}
-            totalPages={totalPages}
-            total={total}
-            onPageChange={setPage}
-            pageSize={pageSize}
-            onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
-            rowKey={(t) => t._id}
-            showColumnToggle
-            showInlineFilters={false}
-            compact
-            headerActions={
-              <Button variant="outline" size="sm" onClick={exportCSV} className="gap-1.5">
-                <Download className="h-3.5 w-3.5" /> Export
-              </Button>
-            }
-            emptyState={
-              <EmptyState
-                icon={Receipt}
-                title="No transactions found"
-                description={hasFilters ? 'Try adjusting your filters' : 'Upload a statement to see transactions'}
-                action={hasFilters ? { label: 'Clear Filters', onClick: clearFilters } : undefined}
-              />
-            }
+      <DataTable
+        columns={columns}
+        data={transactions}
+        isLoading={isLoading}
+        page={page}
+        totalPages={totalPages}
+        total={total}
+        onPageChange={setPage}
+        pageSize={pageSize}
+        onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+        rowKey={(t) => t._id}
+        showColumnToggle={false}
+        compact
+        emptyState={
+          <EmptyState
+            icon={Receipt}
+            title="No transactions found"
+            description={activeFilterCount > 0 || search ? 'Try adjusting your search or filters' : 'Upload a bank statement to see your transactions here'}
+            action={activeFilterCount > 0 ? { label: 'Clear Filters', onClick: clearFilters } : undefined}
           />
-        </CardContent>
-      </Card>
+        }
+      />
     </div>
   );
 }

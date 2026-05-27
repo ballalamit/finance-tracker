@@ -6,6 +6,33 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ---
 
+## [1.1.0] — 2026-05-28
+
+### Added
+- **Inter font** — Professional typeface (same as Linear, Vercel, Notion)
+- **Design tokens** — Centralized constants for font sizes, spacing, shadows, z-index, layout values
+- **Mobile bottom navigation** — Tab bar (like GPay/PhonePe) for quick access on phones
+- **Mobile card view** — Transactions show as cards on phones, table on desktop
+- **Custom DatePicker** — Themed calendar popup replacing native date input
+- **Transaction icons** — Red ↓ / Green ↑ indicators on dashboard recent transactions
+
+### Changed
+- **Sidebar redesign** — Frosted glass, gradient logo, user card with avatar, no hard borders
+- **Navbar** — Minimal with page title, frosted glass backdrop
+- **Layout** — Max-width 1400px, progressive padding (16→24→32px), page transitions
+- **Typography** — 14px base, tighter letter-spacing on headings, font-feature-settings
+- **Dark mode colors** — Refined to neutral dark (less blue tint)
+- **Select component** — Arrow vertically centered for all heights
+- **Config files** — Renamed to .cjs for ESM compatibility
+
+### Fixed
+- Tailwind/PostCSS config ESM compatibility error
+- Select dropdown arrow misalignment at small heights
+- DatePicker popup clipped by overflow-hidden parents
+- DateRangeSelector width on analytics page
+
+---
+
 ## [1.0.0] — 2026-05-27
 
 ### Added

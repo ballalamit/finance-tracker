@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Calendar, ChevronDown } from 'lucide-react';
+import { Calendar } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
+import { DatePicker } from '@/components/ui/date-picker';
 
 export interface DateRange {
   from?: string;
@@ -85,32 +86,27 @@ export function DateRangeSelector({ value, onChange, customFrom, customTo, onCus
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            className="overflow-hidden"
+            className=""
           >
             <div className="flex items-center gap-3 rounded-lg border bg-card p-3">
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1">
-                <div className="space-y-1 flex-1">
-                  <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">Start Date</label>
-                  <input
-                    type="date"
-                    value={customFrom}
-                    onChange={e => onCustomFromChange(e.target.value)}
-                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
-                  />
-                </div>
-                <ChevronDown className="h-4 w-4 text-muted-foreground rotate-[-90deg] hidden sm:block mt-5" />
-                <div className="space-y-1 flex-1">
-                  <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">End Date</label>
-                  <input
-                    type="date"
-                    value={customTo}
-                    onChange={e => onCustomToChange(e.target.value)}
-                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
-                  />
-                </div>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3 flex-1">
+                <DatePicker
+                  label="Start Date"
+                  value={customFrom}
+                  onChange={onCustomFromChange}
+                  placeholder="Pick start"
+                  className="flex-1"
+                />
+                <DatePicker
+                  label="End Date"
+                  value={customTo}
+                  onChange={onCustomToChange}
+                  placeholder="Pick end"
+                  className="flex-1"
+                />
               </div>
               {customFrom && customTo && (
-                <div className="text-xs text-muted-foreground mt-5 whitespace-nowrap">
+                <div className="text-xs text-muted-foreground sm:mt-6 whitespace-nowrap">
                   {daysBetween(customFrom, customTo)} days
                 </div>
               )}

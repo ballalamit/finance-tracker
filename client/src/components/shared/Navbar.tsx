@@ -1,41 +1,32 @@
-import { useDispatch, useSelector } from 'react-redux';
-import { Moon, Sun, LogOut, Menu } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { toggleTheme } from '@/features/settings/themeSlice';
-import { logout } from '@/features/auth/authSlice';
-import { useNavigate } from 'react-router-dom';
-import type { RootState } from '@/store';
+import { Menu } from 'lucide-react';
+
+const pageTitles: Record<string, string> = {
+  '/dashboard': 'Dashboard',
+  '/upload': 'Upload Statement',
+  '/transactions': 'Transactions',
+  '/analytics': 'Analytics',
+  '/settings': 'Settings',
+};
 
 interface NavbarProps {
   onMenuClick: () => void;
 }
 
 export function Navbar({ onMenuClick }: NavbarProps) {
-  const dispatch = useDispatch();
-  const navigate = useNavigate();
-  const { mode } = useSelector((state: RootState) => state.theme);
-  const { user } = useSelector((state: RootState) => state.auth);
-
-  const handleLogout = () => {
-    dispatch(logout());
-    navigate('/login');
-  };
+  const location = useLocation();
+  const title = pageTitles[location.pathname] || 'FinTracker';
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b bg-card/80 px-4 backdrop-blur-sm lg:px-6 lg:pl-72">
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" className="lg:hidden" onClick={onMenuClick}>
+    <header className="sticky top-0 z-30 border-b border-border/50 bg-background/80 backdrop-blur-xl supports-[backdrop-filter]:bg-background/60">
+      <div className="flex h-14 items-center gap-4 px-4 sm:px-6 lg:px-8 mx-auto max-w-[1400px]">
+        <Button variant="ghost" size="icon" className="lg:hidden shrink-0 -ml-2" onClick={onMenuClick}>
           <Menu className="h-5 w-5" />
         </Button>
-        <h2 className="text-lg font-semibold">Welcome, {user?.name || 'User'}</h2>
-      </div>
-      <div className="flex items-center gap-2">
-        <Button variant="ghost" size="icon" onClick={() => dispatch(toggleTheme())}>
-          {mode === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-        </Button>
-        <Button variant="ghost" size="icon" onClick={handleLogout}>
-          <LogOut className="h-4 w-4" />
-        </Button>
+        <div className="flex-1">
+          <h1 className="text-base font-semibold leading-none">{title}</h1>
+        </div>
       </div>
     </header>
   );

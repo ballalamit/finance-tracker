@@ -192,13 +192,16 @@ export default function DashboardPage() {
         <CardContent>
           <div className="space-y-2">
             {stats.recentTransactions.map((t: any) => (
-              <div key={t._id} className="flex items-center justify-between rounded-lg border p-3 hover:bg-muted/50 transition-colors">
-                <div>
-                  <p className="font-medium text-sm">{t.merchant}</p>
+              <div key={t._id} className="flex items-center gap-3 rounded-lg border p-3 hover:bg-muted/50 transition-colors">
+                <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${t.type === 'debit' ? 'bg-red-100 dark:bg-red-900/30' : 'bg-green-100 dark:bg-green-900/30'}`}>
+                  {t.type === 'debit' ? <TrendingDown className="h-3.5 w-3.5 text-red-500" /> : <TrendingUp className="h-3.5 w-3.5 text-green-500" />}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium text-sm truncate">{t.merchant}</p>
                   <p className="text-xs text-muted-foreground">{new Date(t.date).toLocaleDateString('en-IN')} • {t.category}</p>
                 </div>
-                <span className={`font-semibold ${t.type === 'debit' ? 'text-destructive' : 'text-green-500'}`}>
-                  {t.type === 'debit' ? '-' : '+'}₹{t.amount.toLocaleString('en-IN')}
+                <span className={`font-semibold text-sm ${t.type === 'debit' ? 'text-destructive' : 'text-green-500'}`}>
+                  {t.type === 'debit' ? '−' : '+'}₹{t.amount.toLocaleString('en-IN')}
                 </span>
               </div>
             ))}

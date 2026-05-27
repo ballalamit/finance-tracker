@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { Transaction } from '../models';
 import { AppError } from '../utils/AppError';
 
@@ -17,8 +18,9 @@ interface TransactionQuery {
 export const transactionService = {
   async getAll(query: TransactionQuery) {
     const { userId, account, category, type, from, to, search, page = 1, limit = 20, sort = '-date' } = query;
-    const filter: any = { userId };
 
+    // Filter for find() - mongoose auto-casts types
+    const filter: any = { userId };
     if (account) filter.accountId = account;
     if (category) filter.category = category;
     if (type) filter.type = type;
@@ -32,12 +34,27 @@ export const transactionService = {
       if (to) filter.date.$lte = new Date(to);
     }
 
+    // Filter for aggregate() - needs explicit ObjectId casting
+    const aggFilter: any = { userId: new mongoose.Types.ObjectId(userId) };
+    if (account) aggFilter.accountId = new mongoose.Types.ObjectId(account);
+    if (category) aggFilter.category = category;
+    if (type) aggFilter.type = type;
+    if (search) aggFilter.$or = [
+      { description: { $regex: search, $options: 'i' } },
+      { merchant: { $regex: search, $options: 'i' } },
+    ];
+    if (from || to) {
+      aggFilter.date = {};
+      if (from) aggFilter.date.$gte = new Date(from);
+      if (to) aggFilter.date.$lte = new Date(to);
+    }
+
     const skip = (page - 1) * limit;
     const [transactions, total, summary] = await Promise.all([
       Transaction.find(filter).populate('accountId', 'name bank').sort(sort).skip(skip).limit(limit),
       Transaction.countDocuments(filter),
       Transaction.aggregate([
-        { $match: filter },
+        { $match: aggFilter },
         { $group: {
           _id: null,
           totalDebit: { $sum: { $cond: [{ $eq: ['$type', 'debit'] }, '$amount', 0] } },

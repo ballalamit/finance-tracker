@@ -18,8 +18,9 @@ export default function TransactionsPage() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [showFilters, setShowFilters] = useState(false);
+  const [sort, setSort] = useState('-date');
 
-  const { data, isLoading } = useGetTransactionsQuery({ page, limit: pageSize, search, account, category, type, from, to });
+  const { data, isLoading } = useGetTransactionsQuery({ page, limit: pageSize, search, account, category, type, from, to, sort });
   const { data: accountsData } = useGetAccountsQuery(undefined);
   const { data: categoriesData } = useGetCategoriesQuery(undefined);
   const [updateCategory] = useUpdateCategoryMutation();
@@ -202,6 +203,12 @@ export default function TransactionsPage() {
         totalPages={totalPages}
         total={total}
         onPageChange={setPage}
+        onSort={(key, dir) => {
+          const fieldMap: Record<string, string> = { info: 'date', amount: 'amount' };
+          const field = fieldMap[key] || key;
+          setSort(dir === 'asc' ? field : `-${field}`);
+          setPage(1);
+        }}
         pageSize={pageSize}
         onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
         rowKey={(t) => t._id}

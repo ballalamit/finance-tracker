@@ -1,0 +1,41 @@
+import jwt from 'jsonwebtoken';
+import { config } from '../config';
+import { User } from '../models';
+import { AppError } from '../utils/AppError';
+import { DEFAULT_CATEGORIES, DEFAULT_ACCOUNTS } from '../utils/constants';
+import { Category } from '../models/Category';
+import { Account } from '../models/Account';
+
+const generateToken = (userId: string) =>
+  jwt.sign({ userId }, config.jwtSecret, { expiresIn: '7d' });
+
+export const authService = {
+  async register(name: string, email: string, password: string) {
+    const exists = await User.findOne({ email });
+    if (exists) throw new AppError('Email already registered', 400);
+
+    const user = await User.create({ name, email, password });
+
+    // Seed default categories and accounts
+    await Category.insertMany(DEFAULT_CATEGORIES.map(c => ({ ...c, userId: user._id, isDefault: true })));
+    await Account.insertMany(DEFAULT_ACCOUNTS.map(a => ({ ...a, userId: user._id })));
+
+    const token = generateToken(String(user._id));
+    return { token, user: { id: user._id, name: user.name, email: user.email } };
+  },
+
+  async login(email: string, password: string) {
+    const user = await User.findOne({ email });
+    if (!user || !(await user.comparePassword(password)))
+      throw new AppError('Invalid email or password', 401);
+
+    const token = generateToken(String(user._id));
+    return { token, user: { id: user._id, name: user.name, email: user.email } };
+  },
+
+  async getProfile(userId: string) {
+    const user = await User.findById(userId).select('-password');
+    if (!user) throw new AppError('User not found', 404);
+    return user;
+  },
+};

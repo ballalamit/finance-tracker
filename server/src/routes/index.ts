@@ -1,0 +1,47 @@
+import { Router } from 'express';
+import { authenticate } from '../middlewares/auth';
+import { upload } from '../middlewares/upload';
+import { authController } from '../controllers/auth.controller';
+import { uploadController } from '../controllers/upload.controller';
+import { transactionController } from '../controllers/transaction.controller';
+import { dashboardController } from '../controllers/dashboard.controller';
+import { accountController } from '../controllers/account.controller';
+import { categoryController } from '../controllers/category.controller';
+import { budgetController } from '../controllers/budget.controller';
+
+const router = Router();
+
+// Auth
+router.post('/auth/register', authController.register);
+router.post('/auth/login', authController.login);
+router.get('/auth/profile', authenticate, authController.getProfile);
+
+// Upload
+router.post('/uploads', authenticate, upload.single('file'), uploadController.upload);
+router.get('/uploads', authenticate, uploadController.getUploads);
+
+// Transactions
+router.get('/transactions', authenticate, transactionController.getAll);
+router.patch('/transactions/:id/category', authenticate, transactionController.updateCategory);
+router.patch('/transactions/:id/tag', authenticate, transactionController.addTag);
+
+// Dashboard
+router.get('/dashboard/stats', authenticate, dashboardController.getStats);
+router.get('/dashboard/insights', authenticate, dashboardController.getInsights);
+
+// Accounts
+router.get('/accounts', authenticate, accountController.getAll);
+router.post('/accounts', authenticate, accountController.create);
+router.patch('/accounts/:id', authenticate, accountController.update);
+
+// Categories
+router.get('/categories', authenticate, categoryController.getAll);
+router.post('/categories', authenticate, categoryController.create);
+router.patch('/categories/:id', authenticate, categoryController.update);
+router.delete('/categories/:id', authenticate, categoryController.delete);
+
+// Budgets
+router.get('/budgets', authenticate, budgetController.getAll);
+router.post('/budgets', authenticate, budgetController.upsert);
+
+export default router;

@@ -125,18 +125,47 @@ async function callAI(prompt: string): Promise<string> {
 
 export const aiService = {
   async parseStatementText(text: string): Promise<ParsedTransaction[]> {
-    // Trim to reduce token usage - most statements fit in 15k chars
-    const trimmedText = text.substring(0, 15000);
-    const response = await callAI(PARSE_PROMPT + trimmedText);
+    // Split into chunks if text is too large (each chunk ~12K chars max for token safety)
+    const CHUNK_SIZE = 12000;
+    const chunks: string[] = [];
 
-    // Strip markdown code blocks if present
-    const cleaned = response.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
-    const jsonMatch = cleaned.match(/\[[\s\S]*\]/);
-    if (!jsonMatch) {
-      logger.warn('AI returned no valid JSON array');
-      return [];
+    if (text.length <= CHUNK_SIZE) {
+      chunks.push(text);
+    } else {
+      // Split by lines to avoid cutting mid-transaction
+      const lines = text.split('\n');
+      let current = '';
+      for (const line of lines) {
+        if (current.length + line.length > CHUNK_SIZE && current.length > 0) {
+          chunks.push(current);
+          current = '';
+        }
+        current += line + '\n';
+      }
+      if (current.trim()) chunks.push(current);
     }
-    return JSON.parse(jsonMatch[0]);
+
+    logger.info(`AI parsing: ${text.length} chars in ${chunks.length} chunk(s)`);
+
+    // Process each chunk
+    const allTransactions: ParsedTransaction[] = [];
+    for (let i = 0; i < chunks.length; i++) {
+      const response = await callAI(PARSE_PROMPT + chunks[i]);
+      const cleaned = response.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+      const jsonMatch = cleaned.match(/\[[\s\S]*\]/);
+      if (jsonMatch) {
+        try {
+          const parsed = JSON.parse(jsonMatch[0]);
+          allTransactions.push(...parsed);
+        } catch {
+          logger.warn(`Chunk ${i + 1}/${chunks.length}: Failed to parse JSON`);
+        }
+      } else {
+        logger.warn(`Chunk ${i + 1}/${chunks.length}: No JSON array found`);
+      }
+    }
+
+    return allTransactions;
   },
 
   async generateInsights(spendingData: any) {

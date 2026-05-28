@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Loader2, ArrowLeft, CheckCircle, Eye, EyeOff } from 'lucide-react';
 import { motion } from 'framer-motion';
-import axios from 'axios';
+import { apiClient } from '@/lib/axios';
 
 const emailSchema = z.object({
   email: z.string().min(1, 'Email is required').email('Please enter a valid email'),
@@ -40,7 +40,7 @@ export default function ForgotPasswordPage() {
     setError('');
     setLoading(true);
     try {
-      await axios.post('/api/v1/auth/verify-email', { email: data.email });
+      await apiClient.post('/auth/verify-email', { email: data.email });
       setEmail(data.email);
       setStep('reset');
     } catch (err: any) {
@@ -53,7 +53,7 @@ export default function ForgotPasswordPage() {
     setError('');
     setLoading(true);
     try {
-      await axios.post('/api/v1/auth/reset-password', { email, newPassword: data.newPassword });
+      await apiClient.post('/auth/reset-password', { email, newPassword: data.newPassword });
       setStep('done');
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Failed to reset password');

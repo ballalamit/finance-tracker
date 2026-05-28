@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Send, Loader2, Sparkles, Plus, Trash2, ChevronLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import axios from 'axios';
+import { apiClient } from '@/lib/axios';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
 
@@ -46,7 +46,7 @@ export function AIChatWidget() {
   const inputRef = useRef<HTMLInputElement>(null);
   const token = useSelector((state: RootState) => state.auth.token);
 
-  const api = axios.create({ baseURL: '/api/v1', headers: { Authorization: `Bearer ${token}` } });
+  const api = { get: (url: string) => apiClient.get(url, { headers: { Authorization: `Bearer ${token}` } }), post: (url: string, data?: any) => apiClient.post(url, data, { headers: { Authorization: `Bearer ${token}` } }), delete: (url: string) => apiClient.delete(url, { headers: { Authorization: `Bearer ${token}` } }) };
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;

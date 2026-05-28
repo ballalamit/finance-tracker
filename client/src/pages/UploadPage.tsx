@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDropzone } from 'react-dropzone';
-import { useParseStatementMutation, useConfirmUploadMutation, useGetAccountsQuery, useGetUploadsQuery, useGetCategoriesQuery } from '@/services/api';
+import { useParseStatementMutation, useConfirmUploadMutation, useGetAccountsQuery, useGetUploadsQuery, useGetCategoriesQuery, useGetVaultQuery, useSaveVaultPasswordMutation } from '@/services/api';
 import { useToast } from '@/components/shared/Toast';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,7 @@ interface PreviewTransaction {
   isValid: boolean;
   isDuplicate: boolean;
   flag?: string;
+  possibleDuplicate?: string;
   reference?: string;
   selected?: boolean;
 }
@@ -38,17 +39,21 @@ export default function UploadPage() {
   const [savedCount, setSavedCount] = useState(0);
   const [error, setError] = useState('');
   const [warning, setWarning] = useState('');
+  const [useManualPassword, setUseManualPassword] = useState(false);
 
   const { data: accountsData } = useGetAccountsQuery(undefined);
   const { data: uploadsData } = useGetUploadsQuery(undefined);
   const { data: categoriesData } = useGetCategoriesQuery(undefined);
+  const { data: vaultData } = useGetVaultQuery(undefined);
   const [parseStatement] = useParseStatementMutation();
   const [confirmUpload] = useConfirmUploadMutation();
+  const [saveVaultPassword] = useSaveVaultPasswordMutation();
   const { toast } = useToast();
 
   const accounts = accountsData?.data || [];
   const uploads = uploadsData?.data || [];
   const categories = categoriesData?.data || [];
+  const vault = vaultData?.data || [];
   const accountOptions: SelectOption[] = accounts.map((a: any) => ({ value: a._id, label: `${a.name} (${a.bank})` }));
   const categoryOptions: SelectOption[] = categories.map((c: any) => ({ value: c.name, label: c.name }));
 
@@ -113,7 +118,7 @@ export default function UploadPage() {
   };
 
   const reset = () => {
-    setStep('account'); setSelectedAccount(''); setPdfPassword(''); setPreview([]); setError('');
+    setStep('account'); setSelectedAccount(''); setPdfPassword(''); setPreview([]); setError(''); setUseManualPassword(false);
   };
 
   const selectedCount = preview.filter(t => t.selected).length;
@@ -159,7 +164,38 @@ export default function UploadPage() {
             <Card>
               <CardHeader><CardTitle>Upload Statement</CardTitle></CardHeader>
               <CardContent className="space-y-4">
-                <Input type="text" placeholder="PDF password (if protected)" value={pdfPassword} onChange={e => setPdfPassword(e.target.value)} />
+                {/* Password: select from saved or enter manually */}
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-muted-foreground">PDF Password (if protected)</label>
+                  {vault.length > 0 && !useManualPassword ? (
+                    <div className="space-y-2">
+                      <select
+                        value={pdfPassword}
+                        onChange={e => setPdfPassword(e.target.value)}
+                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+                      >
+                        <option value="">No password needed</option>
+                        {vault.map((v: any) => (
+                          <option key={v._id} value={v.password}>
+                            🔒 {v.accountId?.name} ({v.accountId?.bank})
+                          </option>
+                        ))}
+                      </select>
+                      <button type="button" onClick={() => setUseManualPassword(true)} className="text-xs text-primary hover:underline">
+                        Enter password manually
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <Input type="text" placeholder="Enter PDF password" value={pdfPassword} onChange={e => setPdfPassword(e.target.value)} />
+                      {vault.length > 0 && (
+                        <button type="button" onClick={() => { setUseManualPassword(false); setPdfPassword(''); }} className="text-xs text-primary hover:underline">
+                          Use saved password
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
                 <div {...getRootProps()} className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-10 transition-colors ${isDragActive ? 'border-primary bg-primary/5' : acceptedFiles[0] ? 'border-green-400 bg-green-50 dark:bg-green-950/20' : 'border-muted-foreground/25 hover:border-primary/50'}`}>
                   <input {...getInputProps()} />
                   {acceptedFiles[0] ? (
@@ -223,6 +259,21 @@ export default function UploadPage() {
                   </div>
                 )}
 
+                {/* Save password prompt */}
+                {pdfPassword && !vault.some((v: any) => v.accountId?._id === selectedAccount) && (
+                  <div className="flex items-center justify-between rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/50 p-3">
+                    <p className="text-xs text-blue-700 dark:text-blue-300">Save this password for future uploads?</p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-xs h-7"
+                      onClick={() => { saveVaultPassword({ accountId: selectedAccount, password: pdfPassword }); toast('Password saved', 'success'); }}
+                    >
+                      Save
+                    </Button>
+                  </div>
+                )}
+
                 {/* Select all / none */}
                 <div className="flex gap-2">
                   <Button variant="outline" size="sm" onClick={() => toggleAll(true)}>Select All</Button>
@@ -250,6 +301,7 @@ export default function UploadPage() {
                           <span>•</span>
                           <Select options={categoryOptions} value={txn.category} onChange={val => updateCategory(txn.hash, val)} className="h-5 text-[11px] w-auto max-w-[120px] border-0 bg-transparent p-0 shadow-none" />
                           {txn.flag && <span className="text-orange-500 flex items-center gap-0.5"><AlertTriangle className="h-3 w-3" />{txn.flag}</span>}
+                          {txn.possibleDuplicate && <span className="text-yellow-600 flex items-center gap-0.5"><AlertTriangle className="h-3 w-3" />{txn.possibleDuplicate}</span>}
                         </div>
                       </div>
                       {txn.isValid && !txn.isDuplicate && (

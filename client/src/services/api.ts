@@ -1,8 +1,10 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import type { RootState } from '../store';
 
+const API_BASE = import.meta.env.VITE_API_URL || '';
+
 const baseQuery = fetchBaseQuery({
-  baseUrl: '/api/v1',
+  baseUrl: `${API_BASE}/api/v1`,
   prepareHeaders: (headers, { getState }) => {
     const token = (getState() as RootState).auth.token;
     if (token) headers.set('authorization', `Bearer ${token}`);
@@ -68,6 +70,17 @@ export const api = createApi({
       query: (body) => ({ url: '/budgets', method: 'POST', body }),
       invalidatesTags: ['Budgets', 'Dashboard'],
     }),
+
+    // Password Vault
+    getVault: builder.query({ query: () => '/vault', providesTags: ['Vault' as any] }),
+    saveVaultPassword: builder.mutation({
+      query: (body) => ({ url: '/vault', method: 'POST', body }),
+      invalidatesTags: ['Vault' as any],
+    }),
+    deleteVaultPassword: builder.mutation({
+      query: (accountId) => ({ url: `/vault/${accountId}`, method: 'DELETE' }),
+      invalidatesTags: ['Vault' as any],
+    }),
   }),
 });
 
@@ -90,4 +103,7 @@ export const {
   useDeleteCategoryMutation,
   useGetBudgetsQuery,
   useUpsertBudgetMutation,
+  useGetVaultQuery,
+  useSaveVaultPasswordMutation,
+  useDeleteVaultPasswordMutation,
 } = api;

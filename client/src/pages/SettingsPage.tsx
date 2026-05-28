@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { useGetCategoriesQuery, useCreateCategoryMutation, useDeleteCategoryMutation, useGetAccountsQuery, useCreateAccountMutation } from '@/services/api';
+import { useGetCategoriesQuery, useCreateCategoryMutation, useDeleteCategoryMutation, useGetAccountsQuery, useCreateAccountMutation, useGetVaultQuery, useSaveVaultPasswordMutation, useDeleteVaultPasswordMutation } from '@/services/api';
 import { useToast } from '@/components/shared/Toast';
 import { toggleTheme } from '@/features/settings/themeSlice';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
@@ -16,9 +16,12 @@ export default function SettingsPage() {
   const { user } = useSelector((state: RootState) => state.auth);
   const { data: categoriesData } = useGetCategoriesQuery(undefined);
   const { data: accountsData } = useGetAccountsQuery(undefined);
+  const { data: vaultData } = useGetVaultQuery(undefined);
   const [createCategory] = useCreateCategoryMutation();
   const [deleteCategory] = useDeleteCategoryMutation();
   const [createAccount] = useCreateAccountMutation();
+  const [deleteVaultPassword] = useDeleteVaultPasswordMutation();
+  const [saveVaultPassword] = useSaveVaultPasswordMutation();
 
   const [newCat, setNewCat] = useState('');
   const [newAccName, setNewAccName] = useState('');
@@ -28,6 +31,7 @@ export default function SettingsPage() {
 
   const categories = categoriesData?.data || [];
   const accounts = accountsData?.data || [];
+  const vault = vaultData?.data || [];
 
   const handleAddCategory = () => {
     if (!newCat.trim()) { toast('Category name is required', 'error'); return; }
@@ -128,6 +132,59 @@ export default function SettingsPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Statement Passwords */}
+      <Card>
+        <CardHeader><CardTitle>Statement Passwords</CardTitle></CardHeader>
+        <CardContent className="space-y-2">
+          <p className="text-xs text-muted-foreground mb-3">Save PDF passwords per account. Auto-applied during upload.</p>
+          {accounts.map((a: any) => {
+            const saved = vault.find((v: any) => v.accountId?._id === a._id);
+            return (
+              <VaultRow
+                key={a._id}
+                accountName={a.name}
+                bank={a.bank}
+                savedPassword={saved?.password}
+                onSave={(pw) => { saveVaultPassword({ accountId: a._id, password: pw }); toast('Password saved', 'success'); }}
+                onDelete={() => { deleteVaultPassword(a._id); toast('Password removed', 'success'); }}
+              />
+            );
+          })}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function VaultRow({ accountName, bank, savedPassword, onSave, onDelete }: {
+  accountName: string; bank: string; savedPassword?: string;
+  onSave: (pw: string) => void; onDelete: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [pw, setPw] = useState(savedPassword || '');
+
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
+      <div className="min-w-0">
+        <p className="text-sm font-medium">{accountName}</p>
+        <p className="text-xs text-muted-foreground">{bank}</p>
+      </div>
+      {editing ? (
+        <div className="flex items-center gap-2">
+          <Input value={pw} onChange={e => setPw(e.target.value)} placeholder="Password" className="h-7 text-xs w-32" />
+          <Button size="sm" className="h-7 text-xs" onClick={() => { if (pw) { onSave(pw); setEditing(false); } }}>Save</Button>
+          <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setEditing(false)}>Cancel</Button>
+        </div>
+      ) : savedPassword ? (
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-muted-foreground">••••••••</span>
+          <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setEditing(true)}>Edit</Button>
+          <Button variant="ghost" size="sm" className="h-7 text-xs text-destructive" onClick={onDelete}>Remove</Button>
+        </div>
+      ) : (
+        <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setEditing(true)}>Add Password</Button>
+      )}
     </div>
   );
 }

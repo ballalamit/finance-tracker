@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { Transaction } from '../models';
 import { AppError } from '../utils/AppError';
+import { rulesService } from '../categorization';
 
 interface TransactionQuery {
   userId: string;
@@ -75,6 +76,10 @@ export const transactionService = {
       { new: true }
     );
     if (!txn) throw new AppError('Transaction not found', 404);
+
+    // Auto-save merchant rule for future uploads
+    await rulesService.saveRule(userId, txn.merchant, category);
+
     return txn;
   },
 

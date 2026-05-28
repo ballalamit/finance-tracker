@@ -4,6 +4,7 @@ import { LayoutDashboard, Upload, Receipt, BarChart3, Settings, X, LogOut, Moon,
 import { cn } from '@/lib/utils';
 import { logout } from '@/features/auth/authSlice';
 import { toggleTheme } from '@/features/settings/themeSlice';
+import { api } from '@/services/api';
 import type { RootState } from '@/store';
 
 const navItems = [
@@ -27,6 +28,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
 
   const handleLogout = () => {
     dispatch(logout());
+    dispatch(api.util.resetApiState());
     navigate('/login');
   };
 

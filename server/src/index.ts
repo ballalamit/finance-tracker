@@ -13,8 +13,11 @@ const app = express();
 
 // Security
 app.use(helmet({ contentSecurityPolicy: false }));
-app.use(cors({ origin: config.clientUrl, credentials: true }));
-app.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 100 }));
+app.use(cors({
+  origin: config.clientUrl.split(',').map(u => u.trim()),
+  credentials: true,
+}));
+app.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 200 }));
 app.use(express.json({ limit: '10mb' }));
 
 // CEO Dashboard static

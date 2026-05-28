@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import crypto from 'crypto';
 import { config } from '../config';
 import { User } from '../models';
 import { AppError } from '../utils/AppError';
@@ -29,6 +30,13 @@ export const authService = {
     if (!user || !(await user.comparePassword(password)))
       throw new AppError('Invalid email or password', 401);
 
+    // Re-seed defaults if missing (e.g., after data reset)
+    const accountCount = await Account.countDocuments({ userId: user._id });
+    if (accountCount === 0) {
+      await Account.insertMany(DEFAULT_ACCOUNTS.map(a => ({ ...a, userId: user._id })));
+      await Category.insertMany(DEFAULT_CATEGORIES.map(c => ({ ...c, userId: user._id, isDefault: true })));
+    }
+
     const token = generateToken(String(user._id));
     return { token, user: { id: user._id, name: user.name, email: user.email } };
   },
@@ -37,6 +45,26 @@ export const authService = {
     const user = await User.findById(userId).select('-password');
     if (!user) throw new AppError('User not found', 404);
     return user;
+  },
+
+  async googleLogin(googleId: string, email: string, name: string) {
+    let user = await User.findOne({ email });
+
+    if (!user) {
+      user = await User.create({ name, email, password: crypto.randomUUID() });
+      await Category.insertMany(DEFAULT_CATEGORIES.map(c => ({ ...c, userId: user!._id, isDefault: true })));
+      await Account.insertMany(DEFAULT_ACCOUNTS.map(a => ({ ...a, userId: user!._id })));
+    } else {
+      // Re-seed if missing
+      const accountCount = await Account.countDocuments({ userId: user._id });
+      if (accountCount === 0) {
+        await Account.insertMany(DEFAULT_ACCOUNTS.map(a => ({ ...a, userId: user!._id })));
+        await Category.insertMany(DEFAULT_CATEGORIES.map(c => ({ ...c, userId: user!._id, isDefault: true })));
+      }
+    }
+
+    const token = generateToken(String(user._id));
+    return { token, user: { id: user._id, name: user.name, email: user.email } };
   },
 
   async verifyEmail(email: string) {

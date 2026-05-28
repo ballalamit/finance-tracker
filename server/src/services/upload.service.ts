@@ -5,6 +5,8 @@ import { logger } from '../utils/logger';
 import { cleanStatementText } from '../utils/textCleaner';
 import { validateTransactions, ValidatedTransaction } from '../utils/validateTransactions';
 import { detectStatementSource } from '../utils/detectSource';
+import { applyCategoryRules } from '../categorization';
+import { AccountPassword } from '../models/AccountPassword';
 import { appCache } from '../utils/cache';
 
 async function extractTextFromPDF(buffer: Buffer, password?: string): Promise<string> {
@@ -40,13 +42,24 @@ export const uploadService = {
    * Step 1: Parse PDF and return preview (NOT saved to DB)
    */
   async parseForPreview(buffer: Buffer, filename: string, userId: string, accountId: string, password?: string) {
+    // Auto-apply saved password if none provided
+    let effectivePassword = password;
+    let usedSavedPassword = false;
+    if (!effectivePassword) {
+      const saved = await AccountPassword.findOne({ userId, accountId });
+      if (saved) {
+        effectivePassword = saved.password;
+        usedSavedPassword = true;
+      }
+    }
+
     // Cache AI parsing by file hash (expensive), but always re-validate (cheap)
     const fileHash = crypto.createHash('md5').update(buffer).digest('hex');
     const cacheKey = `aiparse:${fileHash}`;
     let parsed = appCache.get(cacheKey);
 
     if (!parsed) {
-      const text = await extractTextFromPDF(buffer, password);
+      const text = await extractTextFromPDF(buffer, effectivePassword);
 
       if (!text || text.trim().length < 50) {
         throw new Error('PDF contains insufficient text. It may be a scanned/image-based PDF. Please use a digital statement from your bank\'s website or app.');
@@ -75,8 +88,11 @@ export const uploadService = {
       logger.info('Using cached AI parse result (skipping AI call)');
     }
 
+    // Apply user's category rules (overrides AI categories)
+    const categorized = await applyCategoryRules(parsed.transactions, userId);
+
     // Always validate fresh against DB
-    const validated = await validateTransactions(parsed.transactions, accountId, userId);
+    const validated = await validateTransactions(categorized, accountId, userId);
 
     // Check for account mismatch
     const account = await import('../models').then(m => m.Account.findById(accountId));
@@ -89,7 +105,7 @@ export const uploadService = {
       }
     }
 
-    return { transactions: validated, filename, accountId, fileHash, warning };
+    return { transactions: validated, filename, accountId, fileHash, warning, usedSavedPassword };
   },
 
   /**
@@ -101,25 +117,30 @@ export const uploadService = {
     try {
       let savedCount = 0;
       for (const txn of transactions) {
-        // Only save valid, non-duplicate, selected transactions
         if (!txn.isValid || txn.isDuplicate) continue;
 
-        await Transaction.create({
-          userId,
-          accountId,
-          date: new Date(txn.date),
-          description: txn.description,
-          merchant: txn.merchant,
-          amount: txn.amount,
-          type: txn.type,
-          category: txn.category,
-          reference: txn.reference,
-          source: filename,
-          hash: txn.hash,
-          tags: [],
-          isRecurring: false,
-        });
-        savedCount++;
+        try {
+          await Transaction.create({
+            userId,
+            accountId,
+            date: new Date(txn.date),
+            description: txn.description,
+            merchant: txn.merchant,
+            amount: txn.amount,
+            type: txn.type,
+            category: txn.category,
+            reference: txn.reference,
+            source: filename,
+            hash: txn.hash,
+            tags: [],
+            isRecurring: false,
+          });
+          savedCount++;
+        } catch (err: any) {
+          // Skip duplicates silently (E11000)
+          if (err.code === 11000) continue;
+          throw err;
+        }
       }
 
       await Upload.findByIdAndUpdate(upload._id, { status: 'completed', transactionsCount: savedCount });

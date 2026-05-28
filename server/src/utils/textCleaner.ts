@@ -32,5 +32,5 @@ export function cleanStatementText(rawText: string): string {
     return false;
   });
 
-  return filtered.join('\n').substring(0, 10000);
+  return filtered.join('\n');
 }

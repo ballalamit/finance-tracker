@@ -2,8 +2,8 @@
  * Currency and number formatting utilities
  */
 
-export const formatCurrency = (amount: number): string =>
-  `₹${amount.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+export const formatCurrency = (amount: number | null | undefined): string =>
+  `₹${(amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 
 export const formatDate = (date: string | Date): string =>
   new Date(date).toLocaleDateString('en-IN');

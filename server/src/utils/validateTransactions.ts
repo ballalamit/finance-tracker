@@ -6,12 +6,21 @@ import { logger } from './logger';
 export interface ValidatedTransaction extends ParsedTransaction {
   hash: string;
   isValid: boolean;
-  flag?: string; // reason for flagging
+  flag?: string;
   isDuplicate: boolean;
+  possibleDuplicate?: string; // "Already recorded from PhonePe on 28 May"
 }
 
-const generateHash = (txn: ParsedTransaction, accountId: string): string =>
-  crypto.createHash('md5').update(`${txn.date}-${txn.amount}-${txn.merchant}-${txn.type}`).digest('hex');
+const normalizeForHash = (str: string): string =>
+  str.toLowerCase().trim().replace(/\s+/g, ' ').replace(/[^a-z0-9 ]/g, '');
+
+const generateHash = (txn: ParsedTransaction, accountId: string): string => {
+  const merchant = normalizeForHash(txn.merchant);
+  const dateStr = txn.date.split('T')[0]; // normalize to YYYY-MM-DD only
+  // Include reference if available (handles same merchant, same amount, same day)
+  const refPart = txn.reference ? `-${txn.reference.trim()}` : '';
+  return crypto.createHash('md5').update(`${dateStr}-${txn.amount}-${merchant}-${txn.type}${refPart}`).digest('hex');
+};
 
 export async function validateTransactions(
   parsed: ParsedTransaction[],
@@ -65,17 +74,48 @@ export async function validateTransactions(
       flag = 'Invalid transaction type';
     }
 
-    // Check DB for existing duplicates (same user, same date+amount+merchant+type)
-    const existsInDB = await Transaction.exists({
+    // Check DB for existing duplicates
+    // Match by date + amount + type. Count-based: if DB already has N entries with same
+    // date+amount+type, and this file also has N, only the extras are new.
+    const dupDate = new Date(txn.date);
+    const dayStart = new Date(dupDate.getFullYear(), dupDate.getMonth(), dupDate.getDate());
+    const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+
+    const dbCount = await Transaction.countDocuments({
       userId,
-      date: new Date(txn.date),
+      date: { $gte: dayStart, $lt: dayEnd },
       amount: txn.amount,
-      merchant: txn.merchant,
       type: txn.type,
     });
-    const isDuplicate = !!existsInDB;
 
-    results.push({ ...txn, hash, isValid, flag, isDuplicate });
+    // Count how many times this same date+amount+type appears in current file (before this one)
+    const fileCount = results.filter(r =>
+      r.amount === txn.amount &&
+      r.type === txn.type &&
+      r.date.split('T')[0] === txn.date.split('T')[0]
+    ).length;
+
+    // If DB already has enough to cover, this is a duplicate
+    const isDuplicate = dbCount > fileCount;
+
+    // Cross-account duplicate detection (same date + amount in different account)
+    let possibleDuplicate: string | undefined;
+    if (!isDuplicate && isValid) {
+      const crossMatch = await Transaction.findOne({
+        userId,
+        accountId: { $ne: accountId },
+        date: { $gte: dayStart, $lt: dayEnd },
+        amount: txn.amount,
+        type: txn.type,
+      }).populate('accountId', 'name');
+
+      if (crossMatch) {
+        const accName = (crossMatch.accountId as any)?.name || 'another account';
+        possibleDuplicate = `Possible duplicate — ₹${txn.amount} already recorded from ${accName} on ${dayStart.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`;
+      }
+    }
+
+    results.push({ ...txn, hash, isValid, flag, isDuplicate, possibleDuplicate });
   }
 
   const validCount = results.filter(t => t.isValid && !t.isDuplicate).length;

@@ -62,7 +62,7 @@ export const uploadService = {
       const text = await extractTextFromPDF(buffer, effectivePassword);
 
       if (!text || text.trim().length < 50) {
-        throw new Error('PDF contains insufficient text. It may be a scanned/image-based PDF. Please use a digital statement from your bank\'s website or app.');
+        throw new Error('This PDF appears to be scanned/image-based. We need a digital statement for accurate parsing.\n\nHow to get a digital statement:\n• ICICI: iMobile app → Accounts → Statement → Download\n• SBI: YONO app → Accounts → e-Statement\n• HDFC: NetBanking → Accounts → Statement → Download\n• PhonePe: History → Download Statement\n• Others: Net banking → Account Statement → Download as PDF\n\nDigital PDFs have selectable text, scanned ones are just images.');
       }
 
       const cleanedText = cleanStatementText(text);

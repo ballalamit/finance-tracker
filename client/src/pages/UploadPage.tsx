@@ -353,7 +353,7 @@ export default function UploadPage() {
             <Card><CardContent className="p-8 text-center space-y-4">
               <XCircle className="h-12 w-12 text-destructive mx-auto" />
               <p className="font-semibold text-lg">Something went wrong</p>
-              <p className="text-sm text-muted-foreground">{error}</p>
+              <p className="text-sm text-muted-foreground whitespace-pre-line text-left max-w-md mx-auto">{error}</p>
 
               {/* Password retry if password error */}
               {error.toLowerCase().includes('password') && (

@@ -7,8 +7,9 @@ export const errorHandler = (err: Error, _req: Request, res: Response, _next: Ne
     return res.status(err.statusCode).json({ success: false, message: err.message });
   }
 
-  // Known operational errors (PDF password, validation, etc.)
-  if (err.message?.includes('password') || err.message?.includes('insufficient text')) {
+  // Known operational errors (PDF password, validation, upload, AI)
+  const knownPatterns = ['password', 'insufficient text', 'scanned', 'image-based', 'transaction data', 'could not extract', 'unavailable', 'try again'];
+  if (knownPatterns.some(p => err.message?.toLowerCase().includes(p))) {
     return res.status(400).json({ success: false, message: err.message });
   }
 
